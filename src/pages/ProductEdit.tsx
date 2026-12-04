@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { ArrowRight, AlertCircle, AlertTriangle, History, SlidersHorizontal } from 'lucide-react';
-import { Layout } from '../components/layout';
 import { Button, Input, Textarea, Select } from '../components/ui';
 import { useSessionAuthStore } from '../stores/sessionAuthStore';
 import { usePermissionStore } from '../stores/permissionStore';
@@ -9,6 +8,7 @@ import { useUpdateProduct, useProduct } from '../hooks/api/useProducts';
 import { useCategories } from '../hooks/api/useCategories';
 import toast from 'react-hot-toast';
 import ProductUnitFields from '../components/products/ProductUnitFields';
+import ExpiryTrackingField from '../components/products/ExpiryTrackingField';
 import ProductPacksEditor, { packsProblem, packsToRows, rowsToPacks, type PackRow } from '../components/products/ProductPacksEditor';
 import ProductListPrices from '../components/products/ProductListPrices';
 import ProductFormSection from '../components/products/ProductFormSection';
@@ -41,6 +41,7 @@ const ProductEdit: React.FC = () => {
     unit: '',
     allowDecimalQty: false,
     scaleCode: '',
+    trackExpiry: false,
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -65,6 +66,7 @@ const ProductEdit: React.FC = () => {
         unit: p.unit || '',
         allowDecimalQty: !!p.allowDecimalQty,
         scaleCode: p.scaleCode || '',
+        trackExpiry: !!p.trackExpiry,
       });
       setPackRows(packsToRows(p.packs));
     }
@@ -110,6 +112,7 @@ const ProductEdit: React.FC = () => {
           minStockLevel: toQty(normalizeDigits(formData.minStockLevel)),
           unit: formData.unit.trim() || null,
           allowDecimalQty: formData.allowDecimalQty,
+          trackExpiry: formData.trackExpiry,
           scaleCode: formData.allowDecimalQty ? formData.scaleCode.trim() || null : null,
           packs: rowsToPacks(packRows),
           categoryId: formData.categoryId,
@@ -126,14 +129,14 @@ const ProductEdit: React.FC = () => {
   // Error state — only when the fetch finished and returned nothing
   if (!isLoading && !isFetching && !product) {
     return (
-      <Layout>
+      <>
         <div className="py-12 text-center">
           <AlertCircle className="mx-auto mb-4 h-16 w-16 text-red-400" />
           <h2 className="mb-2 text-xl font-semibold text-gray-900">خطأ في تحميل المنتج</h2>
           <p className="mb-4 text-gray-600">لم يتم العثور على المنتج المطلوب</p>
           <Button onClick={() => navigate('/products')}>العودة إلى قائمة المنتجات</Button>
         </div>
-      </Layout>
+      </>
     );
   }
 
@@ -150,7 +153,7 @@ const ProductEdit: React.FC = () => {
   ];
 
   return (
-    <Layout>
+    <>
       <div className="mx-auto w-full max-w-4xl space-y-5">
         {/* Header */}
         <div className="flex items-center gap-3">
@@ -272,7 +275,8 @@ const ProductEdit: React.FC = () => {
           </div>
         </ProductFormSection>
 
-        <ProductFormSection step={3} title="تنبيه المخزون" description="يظهر المنتج في تنبيهات المخزون المنخفض عند وصول الكمية إلى هذا الحد.">
+        <ProductFormSection step={3} title="المخزون والصلاحية" description="حد تنبيه المخزون المنخفض، وهل يتتبع المنتج تواريخ الصلاحية.">
+          <div className="space-y-4">
           <div className="sm:w-1/2">
             <Input
               label={`تنبيه عند وصول الكمية إلى (${formData.unit.trim() || (formData.allowDecimalQty ? 'وحدة' : 'قطعة')})`}
@@ -283,6 +287,13 @@ const ProductEdit: React.FC = () => {
               error={errors.minStockLevel}
               placeholder="0"
             />
+          </div>
+          <ExpiryTrackingField
+            checked={formData.trackExpiry}
+            onChange={trackExpiry => setFormData(prev => ({ ...prev, trackExpiry }))}
+            hasStock={Number(p?.stockQuantity) > 0}
+            wasOn={!!p?.trackExpiry}
+          />
           </div>
         </ProductFormSection>
 
@@ -311,7 +322,7 @@ const ProductEdit: React.FC = () => {
           product={{ id: id!, name: p.name, stock, unit: p.unit, allowDecimalQty: !!p.allowDecimalQty, packs: p.packs || [] }}
         />
       )}
-    </Layout>
+    </>
   );
 };
 

@@ -1,4 +1,6 @@
 import React, { useCallback, useMemo, useState } from "react";
+import { PageHeader, StatTile } from '../components/ui';
+import type { TileTone } from '../components/ui/DataParts';
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -19,7 +21,6 @@ import {
   XCircle,
 } from "lucide-react";
 import toast from "react-hot-toast";
-import { Layout } from "../components/layout";
 import { ConfirmDialog, DataTable } from "../components/ui";
 import type { Column, TableFilter } from "../components/ui/DataTable";
 import { useSessionAuthStore } from "../stores/sessionAuthStore";
@@ -138,6 +139,7 @@ const Quotes: React.FC = () => {
     },
     {
       key: "validUntil",
+      mobile: "hide",
       label: "الصلاحية",
       render: (q: Quote) => {
         if (!q.validUntil) return <span className="text-xs text-gray-400">بدون مدة</span>;
@@ -213,23 +215,23 @@ const Quotes: React.FC = () => {
   );
 
   /** The cards double as quick filters */
-  const cards: { key: string; label: string; value: React.ReactNode; hint?: string; icon: React.ElementType; tone: string }[] = [
+  const cards: { key: string; label: string; value: React.ReactNode; hint?: string; icon: React.ElementType; tone: TileTone }[] = [
     {
       key: "",
       label: "بانتظار رد العميل",
       value: summary ? formatCurrency(summary.openValue) : "—",
       hint: summary ? `${summary.openCount} عرض ساري · ${summary.total} إجمالي العروض` : undefined,
       icon: Hourglass,
-      tone: "text-primary-700 bg-primary-50",
+      tone: "default",
     },
-    { key: "DRAFT", label: "مسودات", value: summary?.draft ?? "—", icon: FileText, tone: "text-gray-700 bg-gray-100" },
+    { key: "DRAFT", label: "مسودات", value: summary?.draft ?? "—", icon: FileText, tone: "default" },
     {
       key: "EXPIRED",
       label: "انتهت صلاحيتها",
       value: summary?.expired ?? "—",
       hint: summary?.expired ? "تابع العميل أو جدّد التاريخ" : undefined,
       icon: AlertTriangle,
-      tone: "text-amber-700 bg-amber-50",
+      tone: "warn",
     },
     {
       key: "ACCEPTED",
@@ -237,20 +239,16 @@ const Quotes: React.FC = () => {
       value: summary?.accepted ?? "—",
       hint: summary ? `${summary.converted} محوّلة لفواتير` : undefined,
       icon: CheckCircle2,
-      tone: "text-emerald-700 bg-emerald-50",
+      tone: "good",
     },
-    { key: "REJECTED", label: "مرفوضة", value: summary?.rejected ?? "—", icon: XCircle, tone: "text-red-700 bg-red-50" },
+    { key: "REJECTED", label: "مرفوضة", value: summary?.rejected ?? "—", icon: XCircle, tone: "bad" },
   ];
 
   return (
-    <Layout>
+    <>
       <div className="w-full space-y-5">
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-xl font-bold text-gray-900">عروض الأسعار</h1>
-            <p className="text-sm text-gray-500">أرسل العرض للعميل، ثم حوّله إلى فاتورة عند الموافقة</p>
-          </div>
+        <PageHeader title="عروض الأسعار" subtitle="أرسل العرض للعميل، ثم حوّله إلى فاتورة عند الموافقة">
           <button
             type="button"
             onClick={() => navigate("/quotes/create")}
@@ -259,37 +257,31 @@ const Quotes: React.FC = () => {
             <Plus className="h-4 w-4" />
             عرض سعر جديد
           </button>
-        </div>
+        </PageHeader>
 
         {/* Summary: the whole company, each card filters the list */}
         <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
           {cards.map((c, i) => {
-            const Icon = c.icon;
             const active = statusFilter === c.key;
             return (
-              <button
-                key={c.key || "all"}
-                type="button"
-                onClick={() => setFilter(active && c.key ? "" : c.key)}
-                aria-pressed={active}
-                className={`flex min-w-0 items-start gap-3 rounded-2xl border bg-white p-3 text-right shadow-sm transition hover:border-gray-300 ${
-                  i === 0 ? "col-span-2 md:col-span-1" : ""
-                } ${active ? "border-primary-400 ring-1 ring-primary-400" : "border-gray-200"}`}
-              >
-                <span className={`rounded-lg p-2 ${c.tone}`}>
-                  <Icon className="h-4 w-4" />
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-xs text-gray-500">{c.label}</span>
-                  <span className="block truncate text-lg font-bold text-gray-900">{isLoading && !summary ? "…" : c.value}</span>
-                  {c.hint && <span className="block truncate text-[11px] text-gray-500">{c.hint}</span>}
-                </span>
-              </button>
+              <div key={c.key || "all"} className={i === 0 ? "col-span-2 md:col-span-1" : ""}>
+                <StatTile
+                  index={i}
+                  label={c.label}
+                  value={isLoading && !summary ? "…" : c.value}
+                  sub={c.hint}
+                  icon={c.icon}
+                  iconTone={c.tone}
+                  onClick={() => setFilter(active && c.key ? "" : c.key)}
+                  active={active}
+                />
+              </div>
             );
           })}
         </div>
 
         <DataTable<Quote>
+            rowHref={(r) => `/quotes/${r.id}`}
           title={statusFilter ? `عروض: ${statusOptions.find(o => o.value === statusFilter)?.label || ""}` : "كل العروض"}
           columns={columns}
           data={quotesData?.data?.list || []}
@@ -339,7 +331,7 @@ const Quotes: React.FC = () => {
               onClick: q => runPrint(() => printQuoteThermal(q), "جاري الطباعة...", "تم إرسال العرض للطابعة"),
               variant: "primary",
             },
-            { icon: Edit, label: "تعديل", onClick: q => navigate(`/quotes/${q.id}/edit`), variant: "warning", show: q => !q.convertedToSaleId },
+            { icon: Edit, label: "تعديل", onClick: q => navigate(`/quotes/${q.id}/edit`), variant: "primary", show: q => !q.convertedToSaleId },
             { icon: Trash2, label: "حذف", onClick: q => setDeleting(q), variant: "danger", show: q => !q.convertedToSaleId },
           ]}
           totalItems={quotesData?.data?.totalCount || 0}
@@ -366,7 +358,7 @@ const Quotes: React.FC = () => {
           isLoading={deleteMutation.isPending}
         />
       </div>
-    </Layout>
+    </>
   );
 };
 

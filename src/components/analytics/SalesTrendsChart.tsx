@@ -1,36 +1,9 @@
 import React, { useState } from "react";
-import {
-  Chart as ChartJS,
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  BarElement,
-  Title,
-  Tooltip,
-  Legend,
-  ArcElement,
-  Filler,
-} from "chart.js";
-import { Line, Bar, Doughnut } from "react-chartjs-2";
+import ChartView from "./ChartView";
 import { TrendingUp, TrendingDown, BarChart3, AreaChart as AreaChartIcon, PieChart as PieChartIcon } from "lucide-react";
 import { formatNumber, formatCurrency } from "../../utils/currencyUtils";
 import { TrendPeriod, TrendMetric } from "../../types/business";
 import { CountUpNumber } from "../ui";
-
-// Register Chart.js components
-ChartJS.register(
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  BarElement,
-  Title,
-  Tooltip,
-  Legend,
-  ArcElement,
-  Filler
-);
 
 interface SalesTrendsChartProps {
   data: Array<{
@@ -114,12 +87,13 @@ const SalesTrendsChart: React.FC<SalesTrendsChartProps> = ({
     return formatNumber(value);
   };
 
-  const growthRate = summary && summary.totalPeriods > 1 
-    ? ((summary.maxValue - summary.minValue) / summary.minValue) * 100 
-    : 0;
+  // the last period against the one before it (not highest against lowest)
+  const points = Array.isArray(data) ? data : [];
+  const last = points.length > 1 ? Number(points[points.length - 1].value) || 0 : 0;
+  const before = points.length > 1 ? Number(points[points.length - 2].value) || 0 : 0;
+  const growthRate = before > 0 ? ((last - before) / before) * 100 : 0;
 
-  // Chart.js configuration
-  const safeData = Array.isArray(data) ? data : [];
+    const safeData = Array.isArray(data) ? data : [];
   const chartData = {
     labels: safeData.map(item => item.period),
     datasets: [
@@ -165,137 +139,7 @@ const SalesTrendsChart: React.FC<SalesTrendsChartProps> = ({
     ],
   };
 
-  const options = {
-    responsive: true,
-    maintainAspectRatio: false,
-    plugins: {
-      legend: {
-        position: 'top' as const,
-        labels: {
-          usePointStyle: true,
-          padding: 20,
-          font: {
-            size: 14,
-            family: 'Inter, system-ui, sans-serif',
-          },
-        },
-      },
-      tooltip: {
-        backgroundColor: 'rgba(255, 255, 255, 0.95)',
-        titleColor: '#1f2937',
-        bodyColor: '#374151',
-        borderColor: '#e5e7eb',
-        borderWidth: 1,
-        cornerRadius: 12,
-        displayColors: true,
-        titleFont: {
-          size: 14,
-          weight: 'bold' as const,
-        },
-        bodyFont: {
-          size: 13,
-        },
-        padding: 12,
-        callbacks: {
-          title: (context: any) => `الفترة: ${context[0].label}`,
-          label: (context: any) => {
-            return `${getMetricLabel(metric)}: ${formatTooltipValue(context.parsed.y || context.parsed)}`;
-          },
-        },
-      },
-    },
-    scales: chartType !== 'doughnut' ? {
-      x: {
-        grid: {
-          display: true,
-          color: 'rgba(226, 232, 240, 0.6)',
-          drawBorder: false,
-        },
-        ticks: {
-          color: '#64748b',
-          font: {
-            size: 12,
-            family: 'Inter, system-ui, sans-serif',
-          },
-          maxRotation: 45,
-          minRotation: 0,
-        },
-        border: {
-          color: '#cbd5e1',
-        },
-      },
-      y: {
-        grid: {
-          display: true,
-          color: 'rgba(226, 232, 240, 0.6)',
-          drawBorder: false,
-        },
-        ticks: {
-          color: '#64748b',
-          font: {
-            size: 12,
-            family: 'Inter, system-ui, sans-serif',
-          },
-          callback: function(value: any) {
-            return formatYAxisValue(value);
-          },
-        },
-        border: {
-          color: '#cbd5e1',
-        },
-      },
-    } : undefined,
-    elements: {
-      point: {
-        hoverBackgroundColor: '#3b82f6',
-        hoverBorderColor: '#ffffff',
-        hoverBorderWidth: 3,
-      },
-    },
-  };
 
-  const doughnutOptions = {
-    responsive: true,
-    maintainAspectRatio: false,
-    plugins: {
-      legend: {
-        position: 'bottom' as const,
-        labels: {
-          usePointStyle: true,
-          padding: 20,
-          font: {
-            size: 12,
-            family: 'Inter, system-ui, sans-serif',
-          },
-        },
-      },
-      tooltip: {
-        backgroundColor: 'rgba(255, 255, 255, 0.95)',
-        titleColor: '#1f2937',
-        bodyColor: '#374151',
-        borderColor: '#e5e7eb',
-        borderWidth: 1,
-        cornerRadius: 12,
-        displayColors: true,
-        titleFont: {
-          size: 14,
-          weight: 'bold' as const,
-        },
-        bodyFont: {
-          size: 13,
-        },
-        padding: 12,
-        callbacks: {
-          title: (context: any) => `الفترة: ${context[0].label}`,
-          label: (context: any) => {
-            const total = context.dataset.data.reduce((a: number, b: number) => a + b, 0);
-            const percentage = ((context.parsed / total) * 100).toFixed(1);
-            return `${getMetricLabel(metric)}: ${formatTooltipValue(context.parsed)} (${percentage}%)`;
-          },
-        },
-      },
-    },
-  };
 
   return (
     <div className="bg-white rounded-lg shadow p-6">
@@ -350,14 +194,14 @@ const SalesTrendsChart: React.FC<SalesTrendsChartProps> = ({
               <span className="hidden sm:inline">دائري</span>
             </button>
           </div>
-          <div className="flex items-center space-x-2 rtl:space-x-reverse">
-            {growthRate > 0 ? (
+          <div className="flex items-center space-x-2 rtl:space-x-reverse" title="آخر فترة مقارنة بالفترة التي قبلها">
+            {growthRate >= 0 ? (
               <TrendingUp className="h-5 w-5 text-green-500" />
             ) : (
               <TrendingDown className="h-5 w-5 text-red-500" />
             )}
             <span className={`text-sm font-medium ${
-              growthRate > 0 ? "text-green-600" : "text-red-600"
+              growthRate >= 0 ? "text-green-600" : "text-red-600"
             }`}>
               {formatNumber(Math.abs(growthRate), { maximumFractionDigits: 1 })}%
             </span>
@@ -394,13 +238,13 @@ const SalesTrendsChart: React.FC<SalesTrendsChartProps> = ({
 
       <div className="h-64 sm:h-80 lg:h-96 bg-gradient-to-br from-blue-50 to-indigo-50 rounded-lg p-3 sm:p-4">
         {chartType === 'line' && (
-          <Line data={chartData} options={options} />
+          <ChartView type="line" data={chartData} format={formatTooltipValue} axisFormat={formatYAxisValue} />
         )}
         {chartType === 'bar' && (
-          <Bar data={chartData} options={options} />
+          <ChartView type="bar" data={chartData} format={formatTooltipValue} axisFormat={formatYAxisValue} />
         )}
         {chartType === 'doughnut' && (
-          <Doughnut data={doughnutData} options={doughnutOptions} />
+          <ChartView type="doughnut" data={doughnutData} format={formatTooltipValue} />
         )}
       </div>
     </div>

@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import analyticsService, {
   SalesTrendsFilters,
   ProductPerformanceFilters,
@@ -67,13 +67,15 @@ export const useInventoryAnalytics = (
 };
 
 // Dashboard Summary Hook
-export const useDashboardSummary = () => {
+export const useDashboardSummary = (range?: { from: string; to: string } | null) => {
   const { company } = useSessionAuthStore();
   const companyId = company?.companyId || company?.company?.id || 0;
 
+  // starts with "dashboard-summary" so a new sale or purchase refreshes it
   return useQuery({
-    queryKey: ["analytics", "dashboard-summary", companyId],
-    queryFn: () => analyticsService.getDashboardSummary(companyId),
-    enabled: !!companyId && companyId > 0,
+    queryKey: ["dashboard-summary", companyId, range?.from ?? null, range?.to ?? null],
+    queryFn: () => analyticsService.getDashboardSummary(companyId, range || undefined),
+    enabled: !!companyId && companyId > 0 && range !== null,
+    placeholderData: keepPreviousData,
   });
 };

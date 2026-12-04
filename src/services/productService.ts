@@ -16,6 +16,8 @@ interface CreateProductRequest {
   unit?: string | null;
   /** Sold by weight / length: fractional quantities allowed */
   allowDecimalQty?: boolean;
+  /** batches with expiry dates, sold oldest expiry first */
+  trackExpiry?: boolean;
   categoryId: string;
   companyId: number;
 }
@@ -34,6 +36,8 @@ export const productService = {
     categoryId?: string;
     lowStock?: boolean;
     noPrice?: boolean;
+    /** stock as in this warehouse; the total comes in totalStock */
+    warehouseId?: string;
   }): Promise<BackendApiResponse<PaginatedResponse<Product>>> =>
     apiClient.get("/product/list", { params }),
 
@@ -80,6 +84,6 @@ export const productService = {
   // Find product by barcode. Response shape (after apiClient unwraps response.data):
   //   hit : { msg, status, data: { success: true,  data: <product> }, error: false }
   //   miss: { msg, status, data: { success: false, error: string   }, error: false }
-  findByBarcode: (barcode: string, companyId: number): Promise<any> =>
-    apiClient.get(`/product/barcode/${barcode}`, { params: { companyId } }),
+  findByBarcode: (barcode: string, companyId: number, warehouseId?: string): Promise<any> =>
+    apiClient.get(`/product/barcode/${barcode}`, { params: { companyId, ...(warehouseId && { warehouseId }) } }),
 };

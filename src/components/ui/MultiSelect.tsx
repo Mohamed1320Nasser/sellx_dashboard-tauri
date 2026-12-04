@@ -107,12 +107,12 @@ const MultiSelect: React.FC<MultiSelectProps> = ({
     w-full px-4 py-3 pr-10
     bg-white border border-gray-300 rounded-xl
     text-gray-900 text-sm font-medium
-    focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent
+    focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent
     transition-all duration-200 ease-in-out
     hover:border-gray-400 hover:shadow-sm
     ${disabled ? 'bg-gray-50 text-gray-500 cursor-not-allowed' : 'cursor-pointer'}
     ${error ? 'border-red-500 focus:ring-red-500' : ''}
-    ${isOpen ? 'ring-2 ring-blue-500 border-transparent shadow-lg' : ''}
+    ${isOpen ? 'ring-2 ring-primary-500 border-transparent shadow-lg' : ''}
   `;
 
   return (
@@ -145,7 +145,7 @@ const MultiSelect: React.FC<MultiSelectProps> = ({
                   {selectedOptions.slice(0, 3).map((option) => (
                     <span
                       key={option.value}
-                      className="inline-flex items-center px-2 py-1 bg-blue-100 text-blue-800 text-xs rounded-md"
+                      className="inline-flex items-center px-2 py-1 bg-primary-100 text-primary-800 text-xs rounded-md"
                     >
                       {option.label}
                       {!disabled && (
@@ -155,7 +155,7 @@ const MultiSelect: React.FC<MultiSelectProps> = ({
                             e.stopPropagation();
                             handleRemove(option.value);
                           }}
-                          className="mr-1 hover:text-blue-600"
+                          className="mr-1 hover:text-primary-600"
                         >
                           <X className="w-3 h-3" />
                         </button>
@@ -190,7 +190,7 @@ const MultiSelect: React.FC<MultiSelectProps> = ({
                   placeholder="ابحث..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                 />
               </div>
             )}
@@ -221,19 +221,19 @@ const MultiSelect: React.FC<MultiSelectProps> = ({
                       type="button"
                       className={`
                         w-full px-4 py-3 text-right text-sm font-medium
-                        hover:bg-blue-50 hover:text-blue-700
-                        focus:outline-none focus:bg-blue-50 focus:text-blue-700
+                        hover:bg-primary-50 hover:text-primary-700
+                        focus:outline-none focus:bg-primary-50 focus:text-primary-700
                         transition-colors duration-150
                         flex items-center justify-between
                         ${isDisabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}
-                        ${isSelected ? 'bg-blue-50 text-blue-700' : 'text-gray-900'}
+                        ${isSelected ? 'bg-primary-50 text-primary-700' : 'text-gray-900'}
                       `}
                       onClick={() => !isDisabled && handleSelect(option.value)}
                       disabled={isDisabled}
                     >
                       <span className="truncate">{option.label}</span>
                       {isSelected && (
-                        <Check className="w-4 h-4 text-blue-600 flex-shrink-0" />
+                        <Check className="w-4 h-4 text-primary-600 flex-shrink-0" />
                       )}
                     </button>
                   );

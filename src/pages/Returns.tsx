@@ -1,8 +1,8 @@
 import React, { useState, useCallback, useMemo } from "react";
+import { PageHeader } from '../components/ui';
 import { Link, useNavigate } from "react-router-dom";
 import { Plus, Trash2, RotateCcw, Eye, CheckCircle, XCircle, Clock, DollarSign, Download } from "lucide-react";
 import toast from "react-hot-toast";
-import { Layout } from "../components/layout";
 import { StatisticsCard, DataTable, Badge } from "../components/ui";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 import type { Column, TableFilter } from "../components/ui/DataTable";
@@ -17,7 +17,7 @@ import { methodOf } from "../components/payments/paymentLabels";
 import { RETURN_STATUS } from "../components/returns/returnLabels";
 import type { Return } from "../types";
 import { ReturnStatus } from "../types";
-import { HeaderAction } from '../components/common/HeaderAction';
+import { HeaderAction } from '../components/ui/HeaderAction';
 
 const STATUS_OPTIONS = [
   { value: "", label: "جميع الحالات" },
@@ -189,16 +189,9 @@ const Returns: React.FC = () => {
   };
 
   return (
-    <Layout>
+    <>
       <div className="space-y-6">
-        <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
-          <div>
-            <h1 className="flex items-center gap-2 text-2xl font-bold text-gray-900">
-              <RotateCcw className="h-6 w-6" />
-              مرتجعات المبيعات
-            </h1>
-            <p className="mt-1 text-gray-600">ما أعاده العملاء من فواتيرهم وما رُد لهم</p>
-          </div>
+        <PageHeader title="مرتجعات المبيعات" subtitle="ما أعاده العملاء من فواتيرهم وما رُد لهم" icon={RotateCcw}>
           <div className="flex flex-wrap items-center gap-2">
             <DateRangeFilter
               value={range}
@@ -211,7 +204,7 @@ const Returns: React.FC = () => {
             <HeaderAction icon={Download} label="Excel" onClick={handleExport} busy={exporting} />
             <HeaderAction icon={Plus} label="إرجاع جديد" onClick={() => navigate("/returns/create")} tone="primary" />
           </div>
-        </div>
+        </PageHeader>
 
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           <StatisticsCard title="في الانتظار" value={formatNumber(statistics?.pendingReturns || 0)} icon={Clock} color="#F59E0B" isLoading={statsLoading} />
@@ -221,6 +214,7 @@ const Returns: React.FC = () => {
         </div>
 
         <DataTable<Return>
+            rowHref={(r) => `/returns/${r.id}`}
           title="جميع المرتجعات"
           columns={columns}
           data={returnsData?.data?.list || []}
@@ -280,7 +274,7 @@ const Returns: React.FC = () => {
           isLoading={deleteMutation.isPending}
         />
       </div>
-    </Layout>
+    </>
   );
 };
 

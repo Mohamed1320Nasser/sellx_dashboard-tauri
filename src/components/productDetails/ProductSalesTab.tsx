@@ -8,8 +8,8 @@ import { formatCurrency, formatNumber } from '../../utils';
 import { formatQty } from '../../utils/quantity';
 import { exportReportToExcel } from '../../utils/reportExport';
 import { priceGap, NEGOTIATION_WARN_PERCENT } from '../../utils/negotiation';
-import { CARD, EXPORT_LIMIT, PAGE_SIZE, rangeLabel, rangeQuery, shopDateTime, type HistoryRange } from './historyRange';
-import { Empty, LoadError, Loading, Pager, RangeBar, Th, Tile } from './HistoryParts';
+import { CARD, EXPORT_LIMIT, PAGE_SIZE, rangeLabel, rangeQuery, shopDateTime, type HistoryRange } from '../ui/historyRange';
+import { Empty, LoadError, Loading, Pager, RangeBar, Th, Tile } from '../ui/DataParts';
 
 type Props = { productId: string; productName: string; companyId: number; companyName?: string; isManager: boolean; range: HistoryRange; onRange: (r: HistoryRange) => void };
 
@@ -93,7 +93,7 @@ const ProductSalesTab: React.FC<Props> = ({ productId, productName, companyId, c
             <Empty text={`لم يُبع هذا المنتج في ${rangeLabel(range)}`} />
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="rtable w-full text-sm">
                 <thead className="bg-gray-50">
                   <tr>
                     <Th>التاريخ</Th>

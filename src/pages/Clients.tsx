@@ -1,9 +1,9 @@
 import React, { useState } from "react";
+import { PageHeader } from '../components/ui';
 import { useNavigate } from "react-router-dom";
-import { Plus, Edit, Trash2, Users, User, Phone, Mail, Calendar, ShoppingBag, FileText, HandCoins } from "lucide-react";
+import { Plus, Edit, Trash2, User, Phone, Mail, Calendar, ShoppingBag, FileText, HandCoins } from "lucide-react";
 import CollectFromClientModal from "../components/payments/CollectFromClientModal";
-import { Layout } from "../components/layout";
-import { Button, Card, Modal, Input, ConfirmDialog, DataTable, Badge } from "../components/ui";
+import { Button, Modal, Input, ConfirmDialog, DataTable, Badge } from "../components/ui";
 import type { Column } from "../components/ui/DataTable";
 import { PermissionGuard } from "../components/common/PermissionGuard";
 import { useSessionAuthStore } from "../stores/sessionAuthStore";
@@ -225,6 +225,7 @@ const Clients: React.FC = () => {
     },
     {
       key: "email",
+      mobile: "hide",
       label: "البريد الإلكتروني",
       render: (client: Client) => (
         <div className="flex items-center gap-2 text-gray-600">
@@ -267,6 +268,7 @@ const Clients: React.FC = () => {
     },
     {
       key: "createdAt",
+      mobile: "hide",
       label: "تاريخ الإضافة",
       render: (client: Client) => (
         <div className="flex items-center gap-2 text-gray-600">
@@ -323,41 +325,24 @@ const Clients: React.FC = () => {
   };
 
   return (
-    <Layout>
+    <>
       <div className="w-full space-y-6">
         {/* Header */}
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">إدارة العملاء</h1>
-            <p className="text-gray-600 mt-1">
-              إدارة العملاء وبيانات الاتصال بهم
-            </p>
-          </div>
+        <PageHeader
+          title="إدارة العملاء"
+          subtitle={`${((clientsData as any)?.data?.totalCount || 0).toLocaleString("en-US")} عميل · بيانات الاتصال والحسابات`}
+        >
           <PermissionGuard permission="canCreateClients">
             <Button onClick={() => setShowCreateModal(true)}>
               <Plus className="w-4 h-4 ml-2" />
               إضافة عميل جديد
             </Button>
           </PermissionGuard>
-        </div>
-
-        {/* Summary Card */}
-        <Card padding="md">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 bg-gradient-to-br from-primary-500 to-primary-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-primary-500/30">
-              <Users className="w-6 h-6 text-white" />
-            </div>
-            <div>
-              <p className="text-sm text-gray-600">إجمالي العملاء</p>
-              <p className="text-2xl font-bold text-gray-900">
-                {(clientsData as any)?.data?.totalCount || 0}
-              </p>
-            </div>
-          </div>
-        </Card>
+        </PageHeader>
 
         {/* Clients Table with integrated search */}
         <DataTable<Client>
+            rowHref={(r) => `/clients/${r.id}/statement`}
           title="جميع العملاء"
           columns={columns}
           data={clientsData?.data?.list || []}
@@ -381,7 +366,7 @@ const Clients: React.FC = () => {
               icon: Edit,
               label: "تعديل العميل",
               onClick: (client) => setEditingClient(client),
-              variant: "warning",
+              variant: "primary",
             },
             {
               icon: Trash2,
@@ -446,7 +431,7 @@ const Clients: React.FC = () => {
         />
       </div>
       <CollectFromClientModal client={collecting} onClose={() => setCollecting(null)} companyId={Number(company?.companyId || company?.company?.id) || 0} />
-    </Layout>
+    </>
   );
 };
 

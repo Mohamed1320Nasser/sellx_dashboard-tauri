@@ -3,12 +3,12 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { AlertTriangle, ArrowDownLeft, ArrowRight, ArrowUpRight, Check, Info, Loader2, Search } from "lucide-react";
-import { Layout } from "../components/layout";
 import { useSessionAuthStore } from "../stores/sessionAuthStore";
 import { useCurrentShift } from "../hooks/api/useShifts";
 import { paymentService, type OpenInvoice, type PaymentMethodCode } from "../services/paymentService";
 import { saleService } from "../services/saleService";
-import { METHOD, apiError } from "../components/payments/paymentLabels";
+import { DRAWER_METHODS, METHOD, PAYMENT_METHODS, apiError } from "../components/payments/paymentLabels";
+import AccountPicker from "../components/common/AccountPicker";
 import { formatCurrency } from "../utils/currencyUtils";
 import { formatTableDate, toLocalDay } from "../utils/dateUtils";
 
@@ -48,6 +48,10 @@ const PaymentCreate: React.FC = () => {
   const [date, setDate] = useState(toLocalDay(new Date()));
   const [reference, setReference] = useState("");
   const [notes, setNotes] = useState("");
+  const [accountId, setAccountId] = useState("");
+  const [chequeNumber, setChequeNumber] = useState("");
+  const [chequeBank, setChequeBank] = useState("");
+  const [chequeDue, setChequeDue] = useState("");
   const [touched, setTouched] = useState(false);
   const amountRef = useRef<HTMLInputElement>(null);
 
@@ -78,7 +82,11 @@ const PaymentCreate: React.FC = () => {
     setDate(toLocalDay(new Date(payment.paymentDate)));
     setReference(payment.reference || "");
     setNotes(payment.notes || "");
+    setAccountId((payment as any).accountId || "");
   }, [payment]);
+  // a cheque payment keeps its amount and method: it changes through the cheque (bounced)
+  const chequePayment = isEdit && !!(payment as any)?.chequeId;
+  const isCheque = method === "CHECK";
 
   // ---------------------------------------------------------------- create: pick an unpaid invoice
   const open = useQuery({
@@ -134,8 +142,13 @@ const PaymentCreate: React.FC = () => {
     else if (invoice && value > max + 0.005) e.amount = `أكبر من المتبقي على الفاتورة (${formatCurrency(max)})`;
     if (!date) e.date = "اختر التاريخ";
     else if (date > today) e.date = "لا يمكن أن يكون التاريخ في المستقبل";
+    if (isCheque && !isEdit) {
+      if (!chequeNumber.trim()) e.chequeNumber = "اكتب رقم الشيك";
+      if (!chequeBank.trim()) e.chequeBank = "اكتب بنك الشيك";
+      if (!chequeDue) e.chequeDue = "اختر تاريخ الاستحقاق";
+    }
     return e;
-  }, [invoice, amount, value, max, date, today]);
+  }, [invoice, amount, value, max, date, today, isCheque, isEdit, chequeNumber, chequeBank, chequeDue]);
   const valid = Object.keys(errors).length === 0;
 
   const wasCash = payment?.paymentMethod === "CASH";
@@ -157,8 +170,12 @@ const PaymentCreate: React.FC = () => {
   const save = useMutation({
     mutationFn: async () => {
       const common = { companyId, amount: money(value), paymentMethod: method, reference: reference.trim(), notes: notes.trim(), paymentDate: date };
-      if (isEdit) return paymentService.update(editId!, common);
-      return paymentService.create({ ...common, ...(kind === "sale" ? { saleId: invoice!.id } : { purchaseId: invoice!.id }) });
+      if (isEdit) return paymentService.update(editId!, { ...common, ...(!isCheque && { accountId }) } as any);
+      return paymentService.create({
+        ...common,
+        ...(kind === "sale" ? { saleId: invoice!.id } : { purchaseId: invoice!.id }),
+        ...(isCheque ? { chequeNumber: chequeNumber.trim(), chequeBank: chequeBank.trim(), chequeDueDate: chequeDue } : accountId ? { accountId } : {}),
+      });
     },
     onSuccess: (res: any) => {
       toast.success(isEdit ? "تم حفظ التعديل" : `تم تسجيل دفعة ${formatCurrency(money(value))}`);
@@ -188,39 +205,39 @@ const PaymentCreate: React.FC = () => {
 
   if (isEdit && existing.isLoading) {
     return (
-      <Layout>
+      <>
         <div className="mx-auto max-w-2xl animate-pulse space-y-4">
           <div className="h-8 w-1/2 rounded bg-gray-200" />
           <div className="h-40 rounded-2xl bg-gray-200" />
           <div className="h-64 rounded-2xl bg-gray-200" />
         </div>
-      </Layout>
+      </>
     );
   }
   if (isEdit && (existing.isError || !payment)) {
     return (
-      <Layout>
+      <>
         <div className="mx-auto max-w-md py-16 text-center">
           <p className="mb-4 text-gray-600">تعذر تحميل الدفعة. ربما حُذفت.</p>
           <Link to="/payments" className="rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white">
             العودة إلى المدفوعات
           </Link>
         </div>
-      </Layout>
+      </>
     );
   }
 
   const after = invoice && Number.isFinite(value) ? money(max - value) : null;
 
   return (
-    <Layout>
+    <>
       <form onSubmit={submit} className="mx-auto w-full max-w-2xl space-y-4" noValidate>
         <div className="flex items-start gap-2">
           <button type="button" onClick={back} aria-label="رجوع" className="mt-0.5 rounded-lg p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-800">
             <ArrowRight className="h-5 w-5" />
           </button>
           <div>
-            <h1 className="text-xl font-bold text-gray-900">{isEdit ? "تعديل دفعة" : "تسجيل دفعة"}</h1>
+            <h1 className="text-2xl font-bold text-gray-900">{isEdit ? "تعديل دفعة" : "تسجيل دفعة"}</h1>
             <p className="text-sm text-gray-500">{isEdit ? "يتغير المتبقي على الفاتورة ودرج النقدية تلقائياً" : "دفعة على فاتورة آجلة أو جزء منها"}</p>
           </div>
         </div>
@@ -382,6 +399,7 @@ const PaymentCreate: React.FC = () => {
                 value={amount}
                 onChange={e => setAmount(e.target.value)}
                 onBlur={() => setTouched(true)}
+                disabled={chequePayment}
                 aria-invalid={touched && !!errors.amount}
                 className={`${field} ${border("amount")} text-right text-lg font-semibold`}
               />
@@ -399,8 +417,20 @@ const PaymentCreate: React.FC = () => {
 
             <div>
               <span className="mb-1 block text-sm font-medium text-gray-700">الطريقة</span>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label="طريقة الدفع">
-                {(Object.keys(METHOD) as PaymentMethodCode[]).map(code => {
+              {chequePayment && (
+                <p className="mb-2 flex items-start gap-2 rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-800">
+                  <Info className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>
+                    دفعة بشيك: لا يتغير مبلغها أو طريقتها. إن لم يُصرف الشيك سجّله «مرتد» من{" "}
+                    <Link to="/cheques" className="font-semibold underline">
+                      صفحة الشيكات
+                    </Link>
+                    .
+                  </span>
+                </p>
+              )}
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-5" role="radiogroup" aria-label="طريقة الدفع">
+                {(chequePayment ? (["CHECK"] as PaymentMethodCode[]) : isEdit ? DRAWER_METHODS : PAYMENT_METHODS).map(code => {
                   const m = METHOD[code];
                   const Icon = m.icon;
                   const on = method === code;
@@ -410,7 +440,10 @@ const PaymentCreate: React.FC = () => {
                       type="button"
                       role="radio"
                       aria-checked={on}
-                      onClick={() => setMethod(code)}
+                      onClick={() => {
+                        setMethod(code);
+                        setAccountId("");
+                      }}
                       className={`flex items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-sm font-medium transition ${
                         on ? "border-primary-500 bg-primary-50 text-primary-800 ring-1 ring-primary-500" : "border-gray-200 text-gray-700 hover:border-gray-300"
                       }`}
@@ -440,6 +473,43 @@ const PaymentCreate: React.FC = () => {
                     {kind === "sale" ? "يُضاف المبلغ إلى درج ورديتك الحالية." : "يُخصم المبلغ من درج ورديتك الحالية."}
                   </p>
                 )
+              )}
+              {isCheque && !isEdit && (
+                <div className="mt-3 grid gap-3 rounded-xl border border-gray-200 bg-gray-50 p-3 sm:grid-cols-3">
+                  <div>
+                    <label htmlFor="chq-no" className="mb-1 block text-xs font-medium text-gray-700">
+                      رقم الشيك
+                    </label>
+                    <input id="chq-no" dir="ltr" value={chequeNumber} maxLength={40} onChange={e => setChequeNumber(e.target.value)} className={`${field} ${border("chequeNumber")} bg-white`} />
+                    {touched && errors.chequeNumber && <p className="mt-1 text-xs text-red-600">{errors.chequeNumber}</p>}
+                  </div>
+                  <div>
+                    <label htmlFor="chq-bank" className="mb-1 block text-xs font-medium text-gray-700">
+                      البنك
+                    </label>
+                    <input id="chq-bank" value={chequeBank} maxLength={80} onChange={e => setChequeBank(e.target.value)} className={`${field} ${border("chequeBank")} bg-white`} />
+                    {touched && errors.chequeBank && <p className="mt-1 text-xs text-red-600">{errors.chequeBank}</p>}
+                  </div>
+                  <div>
+                    <label htmlFor="chq-due" className="mb-1 block text-xs font-medium text-gray-700">
+                      تاريخ الاستحقاق
+                    </label>
+                    <input id="chq-due" type="date" value={chequeDue} onChange={e => setChequeDue(e.target.value)} className={`${field} ${border("chequeDue")} bg-white`} />
+                    {touched && errors.chequeDue && <p className="mt-1 text-xs text-red-600">{errors.chequeDue}</p>}
+                  </div>
+                  <p className="text-xs text-gray-500 sm:col-span-3">
+                    {kind === "sale" ? "تُسدَّد الفاتورة الآن، ويدخل المبلغ البنك عند صرف الشيك." : "تُسدَّد الفاتورة الآن، ويُخصم من البنك عند صرف الشيك."} تابعه من صفحة الشيكات.
+                  </p>
+                </div>
+              )}
+              {!isCheque && method !== "CASH" && (
+                <AccountPicker
+                  className="mt-3"
+                  method={method}
+                  value={accountId}
+                  onChange={setAccountId}
+                  label={kind === "sale" ? "يدخل في حساب" : "يُخصم من حساب"}
+                />
               )}
               {closedShift && cashChange && !blockedByShift && (
                 <p className="mt-2 flex items-start gap-2 rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-800">
@@ -508,7 +578,7 @@ const PaymentCreate: React.FC = () => {
           </button>
         </div>
       </form>
-    </Layout>
+    </>
   );
 };
 

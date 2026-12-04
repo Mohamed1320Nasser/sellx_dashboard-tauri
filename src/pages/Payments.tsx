@@ -1,9 +1,9 @@
 import React, { useCallback, useMemo, useState } from "react";
+import { PageHeader, StatTile } from '../components/ui';
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { ArrowDownLeft, ArrowUpRight, Eye, FileText, Pencil, Plus, Scale, Trash2, Users } from "lucide-react";
-import { Layout } from "../components/layout";
 import { ConfirmDialog, DataTable } from "../components/ui";
 import type { Column, TableFilter } from "../components/ui/DataTable";
 import type { DateRange } from "../components/filters";
@@ -152,6 +152,7 @@ const Payments: React.FC = () => {
     },
     {
       key: "reference",
+      mobile: "hide",
       label: "المرجع / ملاحظات",
       render: p =>
         p.reference || p.notes ? (
@@ -198,19 +199,12 @@ const Payments: React.FC = () => {
 
   const filtered = !!(search || method || type || dateRange.startDate || dateRange.endDate);
   const byMethod = Object.entries(summary?.byMethod || {}).filter(([, v]) => v.in || v.out);
-  const card = "flex min-w-0 items-start gap-3 rounded-2xl border bg-white p-3 text-right shadow-sm transition";
   const loadingValue = isLoading && !summary;
 
   return (
-    <Layout>
+    <>
       <div className="w-full space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-xl font-bold text-gray-900">المدفوعات</h1>
-            <p className="text-sm text-gray-500">
-              {manager ? "ما حصّلته من العملاء وما دفعته للموردين على الفواتير" : "ما حصّلته من العملاء على الفواتير"}
-            </p>
-          </div>
+        <PageHeader title="المدفوعات" subtitle={<>{manager ? "ما حصّلته من العملاء وما دفعته للموردين على الفواتير" : "ما حصّلته من العملاء على الفواتير"}</>}>
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
@@ -230,57 +224,43 @@ const Payments: React.FC = () => {
               تسجيل دفعة
             </button>
           </div>
-        </div>
+        </PageHeader>
 
         {/* Totals of everything the filters match; the in / out cards filter too */}
         <div className={`grid grid-cols-2 gap-3 ${manager ? "md:grid-cols-4" : "md:grid-cols-2"}`}>
-          <button
-            type="button"
-            onClick={() => manager && resetPage(setType)(type === "IN" ? "" : "IN")}
-            aria-pressed={type === "IN"}
-            className={`${card} ${type === "IN" ? "border-emerald-400 ring-1 ring-emerald-400" : "border-gray-200"} ${manager ? "hover:border-gray-300" : "cursor-default"}`}
-          >
-            <span className="rounded-lg bg-emerald-50 p-2 text-emerald-700">
-              <ArrowDownLeft className="h-4 w-4" />
-            </span>
-            <span className="min-w-0">
-              <span className="block text-xs text-gray-500">المحصَّل من العملاء</span>
-              <span className="block truncate text-lg font-bold text-gray-900">{loadingValue ? "…" : formatCurrency(summary?.totalIn || 0)}</span>
-              <span className="block text-[11px] text-gray-500">{summary ? `${summary.countIn} دفعة` : ""}</span>
-            </span>
-          </button>
+          <StatTile
+            index={0}
+            label="المحصَّل من العملاء"
+            icon={ArrowDownLeft}
+            iconTone="good"
+            value={loadingValue ? "…" : formatCurrency(summary?.totalIn || 0)}
+            sub={summary ? `${summary.countIn} دفعة` : undefined}
+            onClick={manager ? () => resetPage(setType)(type === "IN" ? "" : "IN") : undefined}
+            active={type === "IN"}
+          />
           {manager && (
             <>
-              <button
-                type="button"
+              <StatTile
+                index={1}
+                label="المدفوع للموردين"
+                icon={ArrowUpRight}
+                iconTone="bad"
+                value={loadingValue ? "…" : formatCurrency(summary?.totalOut || 0)}
+                sub={summary ? `${summary.countOut} دفعة` : undefined}
                 onClick={() => resetPage(setType)(type === "OUT" ? "" : "OUT")}
-                aria-pressed={type === "OUT"}
-                className={`${card} hover:border-gray-300 ${type === "OUT" ? "border-red-400 ring-1 ring-red-400" : "border-gray-200"}`}
-              >
-                <span className="rounded-lg bg-red-50 p-2 text-red-700">
-                  <ArrowUpRight className="h-4 w-4" />
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-xs text-gray-500">المدفوع للموردين</span>
-                  <span className="block truncate text-lg font-bold text-gray-900">{loadingValue ? "…" : formatCurrency(summary?.totalOut || 0)}</span>
-                  <span className="block text-[11px] text-gray-500">{summary ? `${summary.countOut} دفعة` : ""}</span>
-                </span>
-              </button>
-              <div className={`${card} cursor-default border-gray-200`}>
-                <span className="rounded-lg bg-primary-50 p-2 text-primary-700">
-                  <Scale className="h-4 w-4" />
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-xs text-gray-500">الصافي</span>
-                  <span className={`block truncate text-lg font-bold ${(summary?.net || 0) < 0 ? "text-red-700" : "text-gray-900"}`}>
-                    {loadingValue ? "…" : formatCurrency(summary?.net || 0)}
-                  </span>
-                  <span className="block text-[11px] text-gray-500">المحصَّل ناقص المدفوع</span>
-                </span>
-              </div>
+                active={type === "OUT"}
+              />
+              <StatTile
+                index={2}
+                label="الصافي"
+                icon={Scale}
+                tone={(summary?.net || 0) < 0 ? "bad" : "default"}
+                value={loadingValue ? "…" : formatCurrency(summary?.net || 0)}
+                sub="المحصَّل ناقص المدفوع"
+              />
             </>
           )}
-          <div className={`${card} col-span-2 cursor-default border-gray-200 md:col-span-1`}>
+          <div className="col-span-2 min-w-0 rounded-2xl border border-gray-200 bg-white p-4 text-right shadow-sm md:col-span-1">
             <span className="min-w-0 flex-1">
               <span className="mb-1 block text-xs text-gray-500">حسب الطريقة</span>
               {byMethod.length ? (
@@ -308,6 +288,7 @@ const Payments: React.FC = () => {
         {filtered && <p className="-mt-2 text-xs text-gray-500">الإجماليات حسب البحث والفلاتر الحالية.</p>}
 
         <DataTable<Payment>
+            rowHref={(r) => `/payments/${r.id}`}
           title={type === "IN" ? "تحصيل من العملاء" : type === "OUT" ? "دفع للموردين" : "كل المدفوعات"}
           columns={columns}
           data={list}
@@ -330,7 +311,7 @@ const Payments: React.FC = () => {
               onClick: p => navigate(p.purchaseId ? `/purchases/${p.purchaseId}` : `/sales/${p.saleId}`),
               variant: "primary",
             },
-            { icon: Pencil, label: "تعديل", onClick: p => navigate(`/payments/${p.id}/edit`), variant: "warning", show: () => manager },
+            { icon: Pencil, label: "تعديل", onClick: p => navigate(`/payments/${p.id}/edit`), variant: "primary", show: () => manager },
             { icon: Trash2, label: "حذف", onClick: p => setDeleting(p), variant: "danger", show: () => manager },
           ]}
           totalItems={data?.data?.totalCount || 0}
@@ -360,7 +341,7 @@ const Payments: React.FC = () => {
         confirmText="حذف الدفعة"
         isLoading={remove.isPending}
       />
-    </Layout>
+    </>
   );
 };
 

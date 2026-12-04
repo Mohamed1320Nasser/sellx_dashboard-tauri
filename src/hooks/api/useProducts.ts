@@ -13,6 +13,7 @@ type ProductListParams = {
   categoryId?: string;
   lowStock?: boolean;
   noPrice?: boolean;
+  warehouseId?: string;
 };
 
 // List products

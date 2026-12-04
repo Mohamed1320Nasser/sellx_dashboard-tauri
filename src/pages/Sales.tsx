@@ -1,8 +1,9 @@
 import React, { useState, useCallback, useMemo } from "react";
+import { StatTile, PageHeader } from '../components/ui';
+import { formatNumber } from '../utils';
 import { useNavigate } from "react-router-dom";
-import { Plus, Receipt, ShoppingCart, Download, Eye, CheckCircle, Clock, AlertCircle, TrendingUp, Package, User, Printer, DollarSign } from "lucide-react";
-import { Layout } from "../components/layout";
-import { Button, Card, DataTable, Badge } from "../components/ui";
+import { Plus, Receipt, ShoppingCart, TrendingUp, Download, Eye, CheckCircle, Clock, AlertCircle, Package, User, Printer } from "lucide-react";
+import { Button, DataTable, Badge } from "../components/ui";
 import type { Column, TableFilter } from "../components/ui/DataTable";
 import type { DateRange } from "../components/filters";
 import { PermissionGuard } from "../components/common/PermissionGuard";
@@ -86,6 +87,7 @@ const Sales: React.FC = () => {
     },
     {
       key: "items",
+      mobile: "hide",
       label: "الأصناف",
       render: (sale: Sale) => (
         <div className="flex items-center gap-1 text-gray-600">
@@ -104,9 +106,9 @@ const Sales: React.FC = () => {
 
         return (
           <div>
-            <span className="font-bold text-gray-900">{formatCurrency(totalAmount)}</span>
+            <span className="whitespace-nowrap font-bold text-gray-900">{formatCurrency(totalAmount)}</span>
             {paymentStatus !== 'PAID' && paidAmount > 0 && (
-              <div className="text-xs text-amber-600">
+              <div className="whitespace-nowrap text-xs text-amber-600">
                 مدفوع: {formatCurrency(paidAmount)}
               </div>
             )}
@@ -116,6 +118,7 @@ const Sales: React.FC = () => {
     },
     {
       key: "additionalFee",
+      mobile: "hide",
       label: "رسوم إضافية",
       render: (sale: Sale) => {
         const additionalFee = Number((sale as any).additionalFee) || 0;
@@ -127,7 +130,7 @@ const Sales: React.FC = () => {
 
         return (
           <div className="text-sm">
-            <div className="font-semibold text-blue-600">{formatCurrency(additionalFee)}</div>
+            <div className="whitespace-nowrap font-semibold text-gray-900">{formatCurrency(additionalFee)}</div>
             {additionalFeeLabel && (
               <div className="text-xs text-gray-500">{additionalFeeLabel}</div>
             )}
@@ -173,11 +176,12 @@ const Sales: React.FC = () => {
     },
     {
       key: "user",
+      mobile: "hide",
       label: "الموظف",
       render: (sale: Sale) => (
         <div className="flex items-center gap-1 text-gray-600 text-sm">
-          <User className="w-3 h-3" />
-          <span>{(sale as any).user?.fullname || "غير محدد"}</span>
+          <User className="w-3 h-3 flex-shrink-0" />
+          <span className="max-w-[9rem] truncate whitespace-nowrap" title={(sale as any).user?.fullname}>{(sale as any).user?.fullname || "—"}</span>
         </div>
       ),
     },
@@ -282,7 +286,9 @@ const Sales: React.FC = () => {
   // Totals for everything matching the filters (from the server, not only this page)
   const salesList = (salesData as any)?.data?.list || [];
   const summary = (salesData as any)?.data?.summary;
-  const totalSales = (salesData as any)?.data?.totalCount || 0;
+  // a cashier without the owner's permission gets the totals of their own invoices only (the server decides)
+  const ownTotals = summary?.scope === 'own';
+  const totalSales = ownTotals ? summary?.count ?? 0 : (salesData as any)?.data?.totalCount || 0;
   const totalRevenue = summary?.totalAmount ?? 0;
   // null for cashiers: the server leaves profit out for them
   const showProfit = summary?.totalProfit !== null && summary?.totalProfit !== undefined;
@@ -295,106 +301,54 @@ const Sales: React.FC = () => {
   const outstanding = (summary as any)?.remainingAmount ?? Math.max(0, (summary?.totalAmount ?? 0) - (summary?.paidAmount ?? 0));
 
   return (
-    <Layout>
+    <>
       <div className="w-full space-y-6">
         {/* Header */}
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">إدارة المبيعات</h1>
-            <p className="text-gray-600 mt-1">
-              إدارة عمليات البيع وإصدار الفواتير
-            </p>
-          </div>
+        <PageHeader title="إدارة المبيعات" subtitle="إدارة عمليات البيع وإصدار الفواتير">
           <PermissionGuard permission="canCreateSales">
             <Button onClick={() => navigate('/sales/create')}>
               <Plus className="w-4 h-4 ml-2" />
               عملية بيع جديدة
             </Button>
           </PermissionGuard>
-        </div>
+        </PageHeader>
 
         {/* Summary Cards - 2 rows, 3 cards each */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-          {/* Row 1 - Main Stats */}
-          <Card padding="sm">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-gradient-to-br from-primary-500 to-primary-600 rounded-lg flex items-center justify-center text-white shadow-md">
-                <ShoppingCart className="w-5 h-5" />
-              </div>
-              <div>
-                <p className="text-xs text-gray-500">المبيعات</p>
-                <p className="text-lg font-bold text-gray-900">{totalSales}</p>
-              </div>
-            </div>
-          </Card>
-
-          <Card padding="sm">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg flex items-center justify-center text-white shadow-md">
-                <Receipt className="w-5 h-5" />
-              </div>
-              <div>
-                <p className="text-xs text-gray-500">الإيرادات</p>
-                <p className="text-lg font-bold text-blue-600">{formatCurrency(totalRevenue)}</p>
-              </div>
-            </div>
-          </Card>
-
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <StatTile
+            index={0}
+            label={ownTotals ? 'فواتيرك' : 'المبيعات'}
+            icon={ShoppingCart}
+            value={formatNumber(totalSales)}
+            sub={`${formatNumber(paidSales)} مدفوعة بالكامل`}
+            onClick={() => handlePaymentStatusFilter("")}
+            active={!paymentStatusFilter}
+          />
+          <StatTile
+            index={1}
+            label={ownTotals ? 'إيراداتك' : 'الإيرادات'}
+            icon={Receipt}
+            value={formatCurrency(totalRevenue)}
+            sub={totalAdditionalFees > 0 ? `منها رسوم إضافية ${formatCurrency(totalAdditionalFees)}` : 'بدون رسوم إضافية'}
+          />
           {showProfit && (
-          <Card padding="sm">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-gradient-to-br from-green-500 to-green-600 rounded-lg flex items-center justify-center text-white shadow-md">
-                <TrendingUp className="w-5 h-5" />
-              </div>
-              <div>
-                <p className="text-xs text-gray-500">الأرباح</p>
-                <p className={`text-lg font-bold ${totalProfit >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                  {formatCurrency(totalProfit)}
-                </p>
-              </div>
-            </div>
-          </Card>
+            <StatTile index={2} icon={TrendingUp} label="الأرباح" value={formatCurrency(totalProfit)} tone={totalProfit < 0 ? 'bad' : 'good'} sub="التفاصيل في التقارير المالية" to="/financial-reports" />
           )}
-
-          {/* Row 2 - Payment Status */}
-          <Card padding="sm">
-            <div className="flex items-center gap-3">
-              <CheckCircle className="w-8 h-8 text-green-500" />
-              <div>
-                <p className="text-xs text-gray-500">مدفوع</p>
-                <p className="text-lg font-bold text-green-600">{paidSales}</p>
-              </div>
-            </div>
-          </Card>
-
-          <Card padding="sm">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-gradient-to-br from-purple-500 to-purple-600 rounded-lg flex items-center justify-center text-white shadow-md">
-                <DollarSign className="w-5 h-5" />
-              </div>
-              <div>
-                <p className="text-xs text-gray-500">رسوم إضافية</p>
-                <p className="text-lg font-bold text-purple-600">{formatCurrency(totalAdditionalFees)}</p>
-              </div>
-            </div>
-          </Card>
-
-          <Card padding="sm">
-            <div className="flex items-center gap-3">
-              <AlertCircle className="w-8 h-8 text-red-500" />
-              <div>
-                <p className="text-xs text-gray-500">غير مدفوع / جزئي</p>
-                <p className="text-lg font-bold text-red-600">
-                  {unpaidSales} / {partialSales}
-                </p>
-                {outstanding > 0 && <p className="text-xs text-red-500">متبقي {formatCurrency(outstanding)}</p>}
-              </div>
-            </div>
-          </Card>
+          <StatTile
+            index={3}
+            label={ownTotals ? 'فواتيرك غير المدفوعة / الجزئية' : 'غير مدفوع / جزئي'}
+            icon={AlertCircle}
+            onClick={() => handlePaymentStatusFilter(paymentStatusFilter === "UNPAID" ? "" : "UNPAID")}
+            active={paymentStatusFilter === "UNPAID"}
+            value={`${formatNumber(unpaidSales)} / ${formatNumber(partialSales)}`}
+            tone={outstanding > 0 ? 'warn' : 'default'}
+            sub={outstanding > 0 ? `متبقي ${formatCurrency(outstanding)}` : 'لا يوجد متبقٍ'}
+          />
         </div>
 
         {/* Sales Table with integrated search and filters */}
         <DataTable<Sale>
+            rowHref={(r) => `/sales/${r.id}`}
           title="جميع المبيعات"
           columns={columns}
           data={salesData?.data?.list || []}
@@ -462,7 +416,7 @@ const Sales: React.FC = () => {
           />
         )}
       </div>
-    </Layout>
+    </>
   );
 };
 

@@ -1,8 +1,9 @@
+import { useCanViewCost } from "../hooks/useCanViewCost";
+import { useWarehouses } from "../hooks/api/useWarehouses";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ArrowRight, Barcode, CheckCircle2, Printer, Search, X, XCircle } from "lucide-react";
 import toast from "react-hot-toast";
-import { Layout } from "../components/layout";
 import { Button, ConfirmDialog } from "../components/ui";
 import { useSessionAuthStore } from "../stores/sessionAuthStore";
 import { useCancelStocktake, useCompleteStocktake, useCountStocktakeItem, useStocktake } from "../hooks/api/useStocktakes";
@@ -12,7 +13,7 @@ import { formatDateTime } from "../utils/dateUtils";
 import { handleApiError } from "../utils/errorHandler";
 import { STOCKTAKE_STATUS } from "./Stocktakes";
 import { formatQty, normalizeDigits, parseQty, toQty, unitOf } from "../utils/quantity";
-import { HeaderAction, HeaderDivider } from '../components/common/HeaderAction';
+import { HeaderAction, HeaderDivider } from '../components/ui/HeaderAction';
 
 /** Rows drawn at once; search narrows a big count */
 const MAX_ROWS = 400;
@@ -87,7 +88,7 @@ const CountCell: React.FC<{ item: StocktakeItem; disabled: boolean; onSave: (ite
         if (e.key === "Enter") (e.target as HTMLInputElement).blur();
       }}
       placeholder="لم يُعد"
-      className="w-24 rounded-lg border border-gray-300 px-2 py-1 text-center focus:border-indigo-500 focus:ring-indigo-500 disabled:bg-gray-50"
+      className="w-24 rounded-lg border border-gray-300 px-2 py-1 text-center focus:border-primary-500 focus:ring-primary-500 disabled:bg-gray-50"
     />
   );
 };
@@ -96,8 +97,10 @@ const StocktakeDetails: React.FC = () => {
   const { id = "" } = useParams();
   const navigate = useNavigate();
   const { company, user } = useSessionAuthStore();
+  const { multi: multiWarehouse } = useWarehouses();
   const companyId = company?.companyId || 0;
   const isManager = user?.role === "MANAGER" || user?.role === "ADMIN";
+  const showCost = useCanViewCost();
 
   const [filter, setFilter] = useState<StocktakeItemFilter>("all");
   const [search, setSearch] = useState("");
@@ -173,7 +176,7 @@ const StocktakeDetails: React.FC = () => {
     setConfirm(null);
   };
 
-  const scopeLabel = stocktake?.category ? `فئة: ${stocktake.category.name}` : "كل المنتجات";
+  const scopeLabel = (stocktake?.warehouse && multiWarehouse ? `${stocktake.warehouse.name} · ` : "") + (stocktake?.category ? `فئة: ${stocktake.category.name}` : "كل المنتجات");
 
   const printSheet = () => {
     if (!stocktake) return;
@@ -230,21 +233,21 @@ const StocktakeDetails: React.FC = () => {
 
   if (isLoading && !stocktake) {
     return (
-      <Layout>
+      <>
         <div className="flex items-center justify-center py-24 text-gray-500">جاري التحميل...</div>
-      </Layout>
+      </>
     );
   }
   if (!stocktake || !summary) {
     return (
-      <Layout>
+      <>
         <div className="text-center py-24">
           <p className="text-gray-600 mb-4">الجرد غير موجود</p>
           <Button variant="outline" onClick={() => navigate("/stocktakes")}>
             العودة للجرد
           </Button>
         </div>
-      </Layout>
+      </>
     );
   }
 
@@ -256,7 +259,7 @@ const StocktakeDetails: React.FC = () => {
   ];
 
   return (
-    <Layout>
+    <>
       <div className="space-y-6">
         {/* Header */}
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -279,7 +282,7 @@ const StocktakeDetails: React.FC = () => {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <HeaderAction icon={Printer} label="ورقة العد" onClick={printSheet} />
-            <HeaderAction icon={Printer} label="تقرير الفروقات" onClick={printDifferences} />
+            {showCost && <HeaderAction icon={Printer} label="تقرير الفروقات" onClick={printDifferences} />}
             {open && isManager && (
               <>
                 <HeaderDivider />
@@ -298,55 +301,59 @@ const StocktakeDetails: React.FC = () => {
               {formatNumber(summary.counted)} <span className="text-base font-normal text-gray-500">/ {formatNumber(summary.totalItems)}</span>
             </div>
             <div className="mt-2 h-2 rounded-full bg-gray-100 overflow-hidden">
-              <div className="h-full bg-indigo-500" style={{ width: `${summary.totalItems ? (summary.counted / summary.totalItems) * 100 : 0}%` }} />
+              <div className="h-full bg-primary-500" style={{ width: `${summary.totalItems ? (summary.counted / summary.totalItems) * 100 : 0}%` }} />
             </div>
           </div>
           <div className="rounded-xl border border-red-100 bg-red-50 p-4">
             <div className="text-sm text-red-700">العجز</div>
             <div className="text-2xl font-bold text-red-700">{formatQty(summary.shortageQty)} {qtyWord}</div>
-            <div className="text-sm text-red-700">{formatCurrency(summary.shortageValue)} بالتكلفة</div>
+            {showCost && <div className="text-sm text-red-700">{formatCurrency(summary.shortageValue)} بالتكلفة</div>}
           </div>
           <div className="rounded-xl border border-green-100 bg-green-50 p-4">
             <div className="text-sm text-green-800">الزيادة</div>
             <div className="text-2xl font-bold text-green-800">{formatQty(summary.surplusQty)} {qtyWord}</div>
-            <div className="text-sm text-green-800">{formatCurrency(summary.surplusValue)} بالتكلفة</div>
+            {showCost && <div className="text-sm text-green-800">{formatCurrency(summary.surplusValue)} بالتكلفة</div>}
           </div>
           <div className="rounded-xl border border-gray-200 bg-white p-4">
-            <div className="text-sm text-gray-500">الصافي</div>
-            <div className={`text-2xl font-bold ${summary.netValue < 0 ? "text-red-700" : "text-gray-900"}`} dir="ltr">
-              {formatCurrency(summary.netValue)}
-            </div>
-            <div className="text-sm text-gray-500">{formatNumber(summary.uncounted)} منتج لم يُعد</div>
+            <div className="text-sm text-gray-500">{showCost ? "الصافي" : "لم يُعد"}</div>
+            {showCost ? (
+              <div className={`text-2xl font-bold ${summary.netValue < 0 ? "text-red-700" : "text-gray-900"}`} dir="ltr">
+                {formatCurrency(summary.netValue)}
+              </div>
+            ) : (
+              <div className="text-2xl font-bold text-gray-900">{formatNumber(summary.uncounted)}</div>
+            )}
+            <div className="text-sm text-gray-500">{showCost ? `${formatNumber(summary.uncounted)} منتج لم يُعد` : "منتج"}</div>
           </div>
         </div>
 
         {/* Scanner */}
         {open && (
-          <form onSubmit={submitScan} className="rounded-xl border-2 border-indigo-200 bg-indigo-50/50 p-4 space-y-3">
+          <form onSubmit={submitScan} className="rounded-xl border-2 border-primary-200 bg-primary-50/50 p-4 space-y-3">
             <div className="flex flex-wrap items-end gap-3">
               <div className="flex-1 min-w-[220px]">
-                <label className="block text-sm font-medium text-indigo-900 mb-1">امسح الباركود (كل مسحة تضيف القطع للعدد)</label>
+                <label className="block text-sm font-medium text-primary-900 mb-1">امسح الباركود (كل مسحة تضيف القطع للعدد)</label>
                 <div className="relative">
-                  <Barcode className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-indigo-400" />
+                  <Barcode className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-primary-400" />
                   <input
                     ref={scanRef}
                     value={barcode}
                     onChange={(e) => setBarcode(e.target.value)}
                     placeholder="امسح أو اكتب الباركود ثم Enter"
-                    className="w-full rounded-lg border border-indigo-300 bg-white pr-10 pl-3 py-3 text-lg focus:border-indigo-500 focus:ring-indigo-500"
+                    className="w-full rounded-lg border border-primary-300 bg-white pr-10 pl-3 py-3 text-lg focus:border-primary-500 focus:ring-primary-500"
                     autoComplete="off"
                   />
                 </div>
               </div>
               <div>
-                <label className="block text-sm font-medium text-indigo-900 mb-1">الكمية</label>
+                <label className="block text-sm font-medium text-primary-900 mb-1">الكمية</label>
                 <input
                   type="text"
                   inputMode="decimal"
                   aria-label="الكمية لكل مسح"
                   value={scanQty}
                   onChange={(e) => setScanQty(normalizeDigits(e.target.value))}
-                  className="w-24 rounded-lg border border-indigo-300 bg-white px-3 py-3 text-lg text-center focus:border-indigo-500 focus:ring-indigo-500"
+                  className="w-24 rounded-lg border border-primary-300 bg-white px-3 py-3 text-lg text-center focus:border-primary-500 focus:ring-primary-500"
                 />
               </div>
               <Button type="submit" disabled={countMutation.isPending}>
@@ -367,7 +374,7 @@ const StocktakeDetails: React.FC = () => {
                 )}
               </div>
             )}
-            <p className="text-xs text-indigo-800">للتصحيح: اكتب الكمية الصحيحة مباشرة في الجدول، أو امسح بعدد قطع سالب (مثلاً -1).</p>
+            <p className="text-xs text-primary-800">للتصحيح: اكتب الكمية الصحيحة مباشرة في الجدول، أو امسح بعدد قطع سالب (مثلاً -1).</p>
           </form>
         )}
 
@@ -384,7 +391,7 @@ const StocktakeDetails: React.FC = () => {
                     type="button"
                     onClick={() => setFilter(value)}
                     className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition ${
-                      filter === value ? "bg-indigo-600 text-white border-indigo-600" : "bg-white text-gray-700 border-gray-200 hover:bg-gray-50"
+                      filter === value ? "bg-primary-600 text-white border-primary-600" : "bg-white text-gray-700 border-gray-200 hover:bg-gray-50"
                     }`}
                   >
                     {label} ({formatNumber(count)})
@@ -398,7 +405,7 @@ const StocktakeDetails: React.FC = () => {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="بحث بالاسم أو الباركود"
-                className="w-64 rounded-lg border border-gray-300 pr-9 pl-8 py-2 text-sm focus:border-indigo-500 focus:ring-indigo-500"
+                className="w-64 rounded-lg border border-gray-300 pr-9 pl-8 py-2 text-sm focus:border-primary-500 focus:ring-primary-500"
               />
               {search && (
                 <button type="button" onClick={() => setSearch("")} className="absolute left-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
@@ -408,7 +415,7 @@ const StocktakeDetails: React.FC = () => {
             </div>
           </div>
           <div className="overflow-x-auto">
-            <table className="min-w-full text-sm">
+            <table className="rtable min-w-full text-sm">
               <thead className="bg-gray-50 text-gray-600">
                 <tr>
                   <th className="px-4 py-3 text-right font-medium">المنتج</th>
@@ -416,7 +423,7 @@ const StocktakeDetails: React.FC = () => {
                   <th className="px-4 py-3 text-right font-medium">{open ? "المخزون الآن" : "بالنظام"}</th>
                   <th className="px-4 py-3 text-right font-medium">المعدود</th>
                   <th className="px-4 py-3 text-right font-medium">الفرق</th>
-                  <th className="px-4 py-3 text-right font-medium">القيمة</th>
+                  {showCost && <th className="px-4 py-3 text-right font-medium">القيمة</th>}
                   <th className="px-4 py-3 text-right font-medium">عدّه</th>
                 </tr>
               </thead>
@@ -438,9 +445,11 @@ const StocktakeDetails: React.FC = () => {
                       <td className="px-4 py-2">
                         <DiffBadge value={item.difference} />
                       </td>
-                      <td className="px-4 py-2 text-gray-700" dir="ltr">
-                        {item.differenceValue ? formatCurrency(item.differenceValue) : "-"}
-                      </td>
+                      {showCost && (
+                        <td className="px-4 py-2 text-gray-700" dir="ltr">
+                          {item.differenceValue ? formatCurrency(item.differenceValue) : "-"}
+                        </td>
+                      )}
                       <td className="px-4 py-2 text-gray-500 text-xs">
                         {item.countedBy ? (
                           <>
@@ -489,7 +498,7 @@ const StocktakeDetails: React.FC = () => {
         cancelText="رجوع"
         isLoading={completeMutation.isPending || cancelMutation.isPending}
       />
-    </Layout>
+    </>
   );
 };
 

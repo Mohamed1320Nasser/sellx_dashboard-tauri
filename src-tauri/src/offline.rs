@@ -5,8 +5,15 @@
 //!              stored as JSON per namespace
 //!   * `outbox` the actions the cashier did, oldest first, until the server confirms them
 //!   * `meta`   small values: device token, receipt counter, last sync, ...
-//! Every queued action is also appended to a plain journal file (and an optional mirror folder, e.g.
+//! Every queued action is also appended to a journal file (and an optional mirror folder, e.g.
 //! a USB stick), so it can be re-queued if the database file is ever lost or damaged.
+//!
+//! Encryption: the database is a SQLCipher file (AES-256) whose random key lives in the OS key store
+//! (Windows Credential Manager / macOS Keychain), never next to the file. Journal lines are sealed with
+//! AES-256-GCM under a key derived from it, and backups are encrypted copies. A plain file from an
+//! older version is converted at start. `key.check` (a hash, not the key) tells a wrong key from a
+//! damaged file. The key is also kept, encrypted, on the server, so a manager can restore it if the
+//! PC loses it (Windows reinstalled, another Windows user).
 //!
 //! Backups are `VACUUM INTO` snapshots, verified before they are kept. A restore is staged and applied
 //! at the next start, after a safety snapshot. At start the database is checked; a damaged file is
@@ -25,6 +32,10 @@ use std::sync::Mutex;
 use std::time::{Duration, SystemTime};
 
 const SCHEMA_VERSION: i64 = 1;
+/// where the database key is kept in the OS key store
+const KEY_SERVICE: &str = "SellX POS";
+/// journal line prefix for an encrypted line (older plain lines are still read)
+const SEALED: &str = "e1:";
 /// (label, how many are kept); "manual" backups are never removed automatically
 const RETENTION: &[(&str, usize)] = &[
     ("auto", 12),
@@ -39,9 +50,101 @@ const RETENTION: &[(&str, usize)] = &[
 ];
 const AUTO_EVERY: Duration = Duration::from_secs(4 * 3600);
 const PBKDF2_ROUNDS: u32 = 120_000;
+/// an action the server keeps failing on (not a business refusal) stops blocking the queue after this many answers
+const MAX_SERVER_RETRIES: i64 = 8;
+/// journal files are kept this many months (longer than the oldest kept backup)
+const JOURNAL_MONTHS: i32 = 8;
+
+/// The local database key (32 random bytes). `None` = no encryption (no OS key store on this system).
+#[derive(Clone)]
+pub struct DbKey(pub [u8; 32]);
+
+impl DbKey {
+    pub fn random() -> DbKey {
+        let mut k = [0u8; 32];
+        rand::RngCore::fill_bytes(&mut rand::thread_rng(), &mut k);
+        DbKey(k)
+    }
+    pub fn from_hex(h: &str) -> R<DbKey> {
+        let v = hex::decode(h.trim()).map_err(|_| "مفتاح غير صالح".to_string())?;
+        let k: [u8; 32] = v.try_into().map_err(|_| "مفتاح غير صالح".to_string())?;
+        Ok(DbKey(k))
+    }
+    pub fn hex(&self) -> String {
+        hex::encode(self.0)
+    }
+    /// a hash that identifies the key without revealing it
+    pub fn check(&self) -> String {
+        let mut h = Sha256::new();
+        h.update(b"sellx-offline-key-check-v1");
+        h.update(self.0);
+        hex::encode(&h.finalize()[..16])
+    }
+    fn journal_cipher(&self) -> aes_gcm::Aes256Gcm {
+        use aes_gcm::KeyInit;
+        let mut h = Sha256::new();
+        h.update(b"sellx-journal-v1");
+        h.update(self.0);
+        aes_gcm::Aes256Gcm::new_from_slice(&h.finalize()).expect("32-byte key")
+    }
+    fn pragma(&self) -> String {
+        format!("PRAGMA key = \"x'{}'\";", self.hex())
+    }
+}
+
+/// a plain SQLite file starts with this header; an encrypted one looks random
+fn is_plain(path: &Path) -> bool {
+    let mut head = [0u8; 16];
+    File::open(path).and_then(|mut f| std::io::Read::read_exact(&mut f, &mut head)).map(|_| &head == b"SQLite format 3\0").unwrap_or(false)
+}
+
+fn open_with(path: &Path, key: Option<&DbKey>, flags: Option<rusqlite::OpenFlags>) -> R<Connection> {
+    let conn = match flags {
+        Some(f) => Connection::open_with_flags(path, f),
+        None => Connection::open(path),
+    }
+    .map_err(e)?;
+    if let Some(k) = key {
+        if !is_plain(path) {
+            conn.execute_batch(&k.pragma()).map_err(e)?;
+        }
+    }
+    Ok(conn)
+}
+
+/// Turn a plain database file into an encrypted one (same data, same version), verified before it
+/// replaces the original.
+fn encrypt_file(path: &Path, key: &DbKey) -> R<()> {
+    let tmp = sidecar(path, ".encrypting");
+    let _ = fs::remove_file(&tmp);
+    {
+        let plain = Connection::open(path).map_err(e)?;
+        let _ = plain.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
+        let v: i64 = plain.query_row("PRAGMA user_version", [], |r| r.get(0)).map_err(e)?;
+        plain
+            .execute("ATTACH DATABASE ?1 AS enc KEY ?2", params![tmp.to_string_lossy().to_string(), format!("x'{}'", key.hex())])
+            .map_err(e)?;
+        plain.query_row("SELECT sqlcipher_export('enc')", [], |_| Ok(())).map_err(e)?;
+        plain.execute_batch(&format!("PRAGMA enc.user_version = {v}; DETACH DATABASE enc;")).map_err(e)?;
+    }
+    if is_plain(&tmp) {
+        let _ = fs::remove_file(&tmp);
+        return Err("encryption did not apply".into());
+    }
+    if let Err(err) = verify_file(&tmp, Some(key)) {
+        let _ = fs::remove_file(&tmp);
+        return Err(format!("encrypted copy failed its check: {err}"));
+    }
+    for s in ["-wal", "-shm"] {
+        let _ = fs::remove_file(sidecar(path, s));
+    }
+    fs::rename(&tmp, path).map_err(e)?;
+    Ok(())
+}
 
 pub struct Store {
     conn: Connection,
+    key: Option<DbKey>,
     root: PathBuf,
     db_path: PathBuf,
     mirror: Option<PathBuf>,
@@ -62,6 +165,7 @@ pub struct BackupInfo {
 }
 
 type R<T> = Result<T, String>;
+pub const WRONG_KEY: &str = "مفتاح تشفير بيانات هذا الجهاز غير صحيح";
 fn e<E: std::fmt::Display>(err: E) -> String {
     err.to_string()
 }
@@ -115,8 +219,14 @@ fn migrate(conn: &Connection) -> R<()> {
 }
 
 /// open + integrity check; Err(reason) when the file is damaged
-fn open_checked(path: &Path) -> R<Connection> {
-    let conn = Connection::open(path).map_err(e)?;
+fn open_checked(path: &Path, key: Option<&DbKey>) -> R<Connection> {
+    // a plain file (older version, or a plain backup just restored) is encrypted first
+    if let Some(k) = key {
+        if path.exists() && is_plain(path) {
+            encrypt_file(path, k)?;
+        }
+    }
+    let conn = open_with(path, key, None)?;
     pragmas(&conn)?;
     let check: String = conn.query_row("PRAGMA quick_check", [], |r| r.get(0)).map_err(e)?;
     if check != "ok" {
@@ -127,8 +237,8 @@ fn open_checked(path: &Path) -> R<Connection> {
 }
 
 /// A snapshot is usable: opens, passes integrity_check, has our tables. Returns pending actions.
-fn verify_file(path: &Path) -> R<i64> {
-    let conn = Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(e)?;
+fn verify_file(path: &Path, key: Option<&DbKey>) -> R<i64> {
+    let conn = open_with(path, key, Some(rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY))?;
     let check: String = conn.query_row("PRAGMA integrity_check", [], |r| r.get(0)).map_err(e)?;
     if check != "ok" {
         return Err(format!("integrity_check: {check}"));
@@ -158,19 +268,33 @@ fn label_of(name: &str) -> Option<&str> {
 }
 
 impl Store {
-    pub fn open(root: &Path) -> R<Store> {
+    pub fn open(root: &Path, key: Option<DbKey>) -> R<Store> {
         fs::create_dir_all(root.join("backups")).map_err(e)?;
         fs::create_dir_all(root.join("journal")).map_err(e)?;
         let db_path = root.join("sellx-offline.db");
+        // the key must be the one this database was made with: a wrong key is not a damaged file
+        let check_path = root.join("key.check");
+        if let Some(k) = &key {
+            match fs::read_to_string(&check_path) {
+                Ok(c) if c.trim() != k.check() => return Err(WRONG_KEY.into()),
+                Ok(_) => {}
+                Err(_) if db_path.exists() && !is_plain(&db_path) => return Err(WRONG_KEY.into()),
+                Err(_) => fs::write(&check_path, k.check()).map_err(e)?,
+            }
+        }
+        let converting = key.is_some() && db_path.exists() && is_plain(&db_path);
         let mut note: Option<String> = None;
+        // the journal is replayed only to rebuild a database: a new / lost file, a restore, a damaged file.
+        // In normal starts the database already has every action (it is written first, with full sync).
+        let mut rebuild = !db_path.exists();
 
         // a restore chosen in the app is applied now, before the file is opened
         let pending = sidecar(&db_path, ".restore-pending");
         if pending.exists() {
-            match verify_file(&pending) {
+            match verify_file(&pending, key.as_ref()) {
                 Ok(_) => {
                     if db_path.exists() {
-                        if let Ok(c) = Connection::open(&db_path) {
+                        if let Ok(c) = open_with(&db_path, key.as_ref(), None) {
                             let _ = Self::vacuum_into(&c, &root.join("backups"), "pre-restore");
                         }
                     }
@@ -178,6 +302,7 @@ impl Store {
                         let _ = fs::remove_file(sidecar(&db_path, s));
                     }
                     fs::rename(&pending, &db_path).map_err(e)?;
+                    rebuild = true;
                     note = Some("تمت استعادة النسخة الاحتياطية المختارة".into());
                 }
                 Err(err) => {
@@ -187,7 +312,7 @@ impl Store {
             }
         }
 
-        let conn = match open_checked(&db_path) {
+        let conn = match open_checked(&db_path, key.as_ref()) {
             Ok(c) => c,
             Err(err) => {
                 // damaged: keep it aside, restore the newest good snapshot, re-add the journal
@@ -201,12 +326,13 @@ impl Store {
                 let mut restored = None;
                 for b in list_backups(&root.join("backups")).unwrap_or_default() {
                     let p = root.join("backups").join(&b.name);
-                    if verify_file(&p).is_ok() && fs::copy(&p, &db_path).is_ok() {
+                    if verify_file(&p, key.as_ref()).is_ok() && fs::copy(&p, &db_path).is_ok() {
                         restored = Some(b.name.clone());
                         break;
                     }
                 }
-                let conn = open_checked(&db_path)?;
+                let conn = open_checked(&db_path, key.as_ref())?;
+                rebuild = true;
                 note = Some(match &restored {
                     Some(n) => format!("قاعدة البيانات المحلية كانت تالفة: تمت الاستعادة من {n} وإعادة العمليات من السجل"),
                     None => "قاعدة البيانات المحلية كانت تالفة: بدأت قاعدة جديدة وأُعيدت العمليات من السجل".into(),
@@ -214,10 +340,26 @@ impl Store {
                 conn
             }
         };
-        let mut store = Store { conn, root: root.to_path_buf(), db_path, mirror: None, start_note: note };
+        let mut store = Store { conn, key, root: root.to_path_buf(), db_path, mirror: None, start_note: note };
         store.mirror = store.meta_get("journalMirror")?.map(PathBuf::from);
-        // journal lines newer than what the database has are queued again (no-op when all present)
-        let readded = store.replay_journal()?;
+        if store.key.is_some() && (converting || store.meta_get("leftoversEncrypted")?.is_none()) {
+            // older plain files: backups and journal lines are encrypted too (once)
+            store.encrypt_leftovers();
+            store.meta_set("leftoversEncrypted", Some("1"))?;
+        }
+        if converting {
+            store.start_note = Some(match store.start_note.take() {
+                Some(s) => format!("{s}. تم تشفير بيانات هذا الجهاز"),
+                None => "تم تشفير بيانات هذا الجهاز".into(),
+            });
+        }
+        store.rotate_journal();
+        // journal lines the rebuilt database does not have are queued again; receipt numbers continue after
+        // the highest one already printed (a restored copy would otherwise print the same numbers again)
+        let readded = if rebuild { store.replay_journal()? } else { 0 };
+        if rebuild {
+            store.bump_receipt_counters()?;
+        }
         if readded > 0 {
             let n = format!("أُعيدت {readded} عملية من سجل العمليات");
             store.start_note = Some(match store.start_note.take() {
@@ -328,8 +470,75 @@ impl Store {
         self.root.join("journal").join(format!("actions-{}.jsonl", Local::now().format("%Y%m")))
     }
 
+    /// one journal line: encrypted (e1:<nonce hex><ciphertext hex>) when the database is
+    fn seal(&self, text: &str) -> String {
+        match &self.key {
+            None => text.to_string(),
+            Some(k) => {
+                use aes_gcm::aead::Aead;
+                let mut nonce = [0u8; 12];
+                rand::RngCore::fill_bytes(&mut rand::thread_rng(), &mut nonce);
+                let ct = k.journal_cipher().encrypt(aes_gcm::Nonce::from_slice(&nonce), text.as_bytes()).expect("encrypt");
+                format!("{SEALED}{}{}", hex::encode(nonce), hex::encode(ct))
+            }
+        }
+    }
+
+    /// a journal line back to its action (plain lines from older versions are read as they are)
+    fn unseal(&self, line: &str) -> Option<Value> {
+        if let Some(body) = line.strip_prefix(SEALED) {
+            use aes_gcm::aead::Aead;
+            let k = self.key.as_ref()?;
+            let raw = hex::decode(body).ok()?;
+            if raw.len() < 13 {
+                return None;
+            }
+            let pt = k.journal_cipher().decrypt(aes_gcm::Nonce::from_slice(&raw[..12]), &raw[12..]).ok()?;
+            serde_json::from_slice(&pt).ok()
+        } else {
+            serde_json::from_str(line).ok()
+        }
+    }
+
+    /// Plain leftovers of an older version: encrypt the backups and rewrite the journal (and its mirror)
+    fn encrypt_leftovers(&self) {
+        let Some(k) = self.key.clone() else { return };
+        for b in list_backups(&self.root.join("backups")).unwrap_or_default() {
+            let p = self.root.join("backups").join(&b.name);
+            if is_plain(&p) {
+                if let Err(err) = encrypt_file(&p, &k) {
+                    log::error!("[offline] could not encrypt backup {}: {err}", b.name);
+                }
+            }
+        }
+        let mut dirs = vec![self.root.join("journal")];
+        if let Some(m) = &self.mirror {
+            dirs.push(m.clone());
+        }
+        for dir in dirs {
+            let Ok(entries) = fs::read_dir(&dir) else { continue };
+            for path in entries.flatten().map(|x| x.path()).filter(|p| p.extension().map(|x| x == "jsonl").unwrap_or(false)) {
+                let Ok(text) = fs::read_to_string(&path) else { continue };
+                if text.lines().all(|l| l.is_empty() || l.starts_with(SEALED)) {
+                    continue;
+                }
+                let sealed: String = text.lines().filter(|l| !l.is_empty()).map(|l| if l.starts_with(SEALED) { format!("{l}\n") } else { format!("{}\n", self.seal(l)) }).collect();
+                let tmp = path.with_extension("jsonl.tmp");
+                let ok = File::create(&tmp).and_then(|mut f| {
+                    f.write_all(sealed.as_bytes())?;
+                    f.sync_all()
+                });
+                if ok.is_ok() {
+                    let _ = fs::rename(&tmp, &path);
+                } else {
+                    let _ = fs::remove_file(&tmp);
+                }
+            }
+        }
+    }
+
     fn journal_append(&self, action: &Value) -> R<()> {
-        let line = format!("{}\n", action);
+        let line = format!("{}\n", self.seal(&action.to_string()));
         let mut f = OpenOptions::new().create(true).append(true).open(self.journal_path()).map_err(e)?;
         f.write_all(line.as_bytes()).map_err(e)?;
         f.sync_all().map_err(e)?;
@@ -360,17 +569,61 @@ impl Store {
             for path in files {
                 let Ok(f) = File::open(&path) else { continue };
                 for line in BufReader::new(f).lines().map_while(Result::ok) {
-                    let Ok(action) = serde_json::from_str::<Value>(&line) else { continue }; // a torn last line
+                    let Some(action) = self.unseal(&line) else { continue }; // a torn last line
                     let (Some(id), Some(kind)) = (action.get("id").and_then(|v| v.as_str()), action.get("kind").and_then(|v| v.as_str())) else { continue };
                     let n = self
                         .conn
-                        .execute("INSERT OR IGNORE INTO outbox(id,kind,body,created_at) VALUES(?1,?2,?3,?4)", params![id, kind, line, now_iso()])
+                        .execute("INSERT OR IGNORE INTO outbox(id,kind,body,created_at) VALUES(?1,?2,?3,?4)", params![id, kind, action.to_string(), now_iso()])
                         .map_err(e)?;
                     added += n;
                 }
             }
         }
         Ok(added)
+    }
+
+    /// receipt counters (receipt-YYYY) never go below the highest number in the queue
+    fn bump_receipt_counters(&self) -> R<()> {
+        let mut st = self.conn.prepare("SELECT body FROM outbox WHERE kind='sale.create'").map_err(e)?;
+        let bodies: Vec<String> = st.query_map([], |r| r.get::<_, String>(0)).map_err(e)?.filter_map(|r| r.ok()).collect();
+        let mut top: std::collections::HashMap<String, i64> = std::collections::HashMap::new();
+        for b in bodies {
+            let Ok(v) = serde_json::from_str::<Value>(&b) else { continue };
+            let Some(no) = v.get("receiptNumber").and_then(|x| x.as_str()) else { continue };
+            let parts: Vec<&str> = no.rsplitn(3, '-').collect(); // [seq, year, code]
+            if parts.len() != 3 {
+                continue;
+            }
+            let (Ok(seq), Ok(year)) = (parts[0].parse::<i64>(), parts[1].parse::<i32>()) else { continue };
+            let k = format!("receipt-{year}");
+            let cur = top.entry(k).or_insert(0);
+            *cur = (*cur).max(seq);
+        }
+        for (k, seq) in top {
+            let cur: i64 = self.meta_get(&k)?.and_then(|v| v.parse().ok()).unwrap_or(0);
+            if seq > cur {
+                self.meta_set(&k, Some(&seq.to_string()))?;
+            }
+        }
+        Ok(())
+    }
+
+    /// journal files older than JOURNAL_MONTHS are removed (actions-YYYYMM.jsonl); the mirror folder is left alone
+    fn rotate_journal(&self) {
+        let now = Local::now();
+        let cutoff = {
+            let m = now.format("%Y").to_string().parse::<i32>().unwrap_or(0) * 12 + now.format("%m").to_string().parse::<i32>().unwrap_or(1) - 1 - JOURNAL_MONTHS;
+            format!("{:04}{:02}", m / 12, m % 12 + 1)
+        };
+        let Ok(entries) = fs::read_dir(self.root.join("journal")) else { return };
+        for p in entries.flatten().map(|x| x.path()) {
+            let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
+            if let Some(ym) = name.strip_prefix("actions-").and_then(|r| r.strip_suffix(".jsonl")) {
+                if ym.len() == 6 && ym < cutoff.as_str() {
+                    let _ = fs::remove_file(&p);
+                }
+            }
+        }
     }
 
     pub fn pending(&self, limit: i64) -> R<Vec<Value>> {
@@ -391,7 +644,22 @@ impl Store {
             match status {
                 "applied" | "duplicate" => tx.execute("UPDATE outbox SET status='sent', result=?2, last_error=NULL, done_at=?3 WHERE id=?1", params![id, result, now]),
                 "rejected" => tx.execute("UPDATE outbox SET status='rejected', attempts=attempts+1, last_error=?2, done_at=?3 WHERE id=?1", params![id, err, now]),
-                _ => tx.execute("UPDATE outbox SET attempts=attempts+1, last_error=?2 WHERE id=?1", params![id, err]),
+                // the server could not process it: try again later; after MAX_SERVER_RETRIES answers it is set
+                // aside for a person to look at, so the actions behind it are not blocked forever
+                _ => tx.execute(
+                    "UPDATE outbox SET attempts=attempts+1,
+                       status = CASE WHEN attempts+1 >= ?3 THEN 'rejected' ELSE status END,
+                       done_at = CASE WHEN attempts+1 >= ?3 THEN ?4 ELSE done_at END,
+                       last_error = CASE WHEN attempts+1 >= ?3 THEN ?5 ELSE ?2 END
+                     WHERE id=?1",
+                    params![
+                        id,
+                        err,
+                        MAX_SERVER_RETRIES,
+                        now,
+                        json!({"status": 500, "msg": format!("تعذر على الخادم تسجيل هذه العملية بعد {MAX_SERVER_RETRIES} محاولات، فتم إيقافها حتى لا تؤخر باقي العمليات. أعد المحاولة لاحقاً أو أبلغ الدعم"), "detail": r.get("error")}).to_string()
+                    ],
+                ),
             }
             .map_err(e)?;
         }
@@ -497,7 +765,7 @@ impl Store {
     pub fn backup(&self, label: &str) -> R<BackupInfo> {
         let dir = self.root.join("backups");
         let dest = Self::vacuum_into(&self.conn, &dir, label)?;
-        let pending = match verify_file(&dest) {
+        let pending = match verify_file(&dest, self.key.as_ref()) {
             Ok(p) => p,
             Err(err) => {
                 let _ = fs::remove_file(&dest);
@@ -543,7 +811,7 @@ impl Store {
             return Err("اسم نسخة غير صالح".into());
         }
         let src = self.root.join("backups").join(name);
-        verify_file(&src)?;
+        verify_file(&src, self.key.as_ref())?;
         let pending = sidecar(&self.db_path, ".restore-pending");
         fs::copy(&src, &pending).map_err(e)?;
         Ok(())
@@ -576,6 +844,7 @@ impl Store {
             "journalMirror": self.mirror.as_ref().map(|p| p.to_string_lossy().to_string()),
             "mirrorError": self.meta_get("mirrorError")?,
             "restorePending": sidecar(&self.db_path, ".restore-pending").exists(),
+            "encrypted": self.key.is_some(),
         }))
     }
 }
@@ -697,6 +966,83 @@ pub fn offline_set_mirror(state: tauri::State<OfflineState>, dir: Option<String>
     with(&state, |s| s.set_mirror(dir))
 }
 
+// -------------------------------------------------------------------- the key (OS key store)
+
+/// the store's folder, kept so a locked PC can be opened once its key is restored
+static LOCKED_ROOT: Mutex<Option<PathBuf>> = Mutex::new(None);
+
+enum KeyLoad {
+    /// Some(key) = encrypted; None = this system has no key store and the data was never encrypted
+    Ready(Option<DbKey>),
+    /// the data is encrypted but this PC has no key for it (Windows reinstalled, another Windows user)
+    Locked(String),
+}
+
+fn key_entry() -> Option<keyring::Entry> {
+    keyring::Entry::new(KEY_SERVICE, "offline-database-key").ok()
+}
+
+fn encrypted_data_exists(root: &Path) -> bool {
+    let db = root.join("sellx-offline.db");
+    root.join("key.check").exists() || (db.exists() && !is_plain(&db))
+}
+
+fn load_key(root: &Path) -> KeyLoad {
+    let Some(entry) = key_entry() else {
+        return if encrypted_data_exists(root) { KeyLoad::Locked("no key store".into()) } else { KeyLoad::Ready(None) };
+    };
+    match entry.get_password() {
+        Ok(h) => match DbKey::from_hex(&h) {
+            Ok(k) => KeyLoad::Ready(Some(k)),
+            Err(_) => KeyLoad::Locked("the stored key is unreadable".into()),
+        },
+        Err(_) if encrypted_data_exists(root) => KeyLoad::Locked("no key for this data".into()),
+        Err(_) => {
+            // first start (or a plain older version): make the key, and read it back before using it
+            let k = DbKey::random();
+            match entry.set_password(&k.hex()).and_then(|_| entry.get_password()) {
+                Ok(back) if back == k.hex() => KeyLoad::Ready(Some(k)),
+                _ => {
+                    log::error!("[offline] the OS key store refused the key; the local data stays unencrypted");
+                    KeyLoad::Ready(None)
+                }
+            }
+        }
+    }
+}
+
+/// Is the local database waiting for its key? `check` is the key's fingerprint (not secret), used to
+/// find its copy on the server.
+#[tauri::command]
+pub fn offline_key_state(state: tauri::State<OfflineState>) -> R<Value> {
+    let open = state.0.lock().map_err(|_| "local database busy".to_string())?.is_some();
+    let root = LOCKED_ROOT.lock().map_err(e)?.clone();
+    let check = root.as_ref().and_then(|r| fs::read_to_string(r.join("key.check")).ok()).map(|c| c.trim().to_string());
+    Ok(json!({ "locked": !open && root.as_ref().map(|r| encrypted_data_exists(r)).unwrap_or(false), "check": check }))
+}
+
+/// The key, to keep its encrypted copy on the server (sent with the PC's own token)
+#[tauri::command]
+pub fn offline_key_export(state: tauri::State<OfflineState>) -> R<Option<Value>> {
+    with(&state, |s| Ok(s.key.as_ref().map(|k| json!({ "key": k.hex(), "check": k.check() }))))
+}
+
+/// A key brought back from the server: checked against this data, saved in the OS key store, then opened
+#[tauri::command]
+pub fn offline_key_restore(state: tauri::State<OfflineState>, key: String) -> R<()> {
+    let root = LOCKED_ROOT.lock().map_err(e)?.clone().ok_or("local database is not set up")?;
+    let k = DbKey::from_hex(&key)?;
+    let expected = fs::read_to_string(root.join("key.check")).map_err(|_| "لا توجد بيانات مشفرة على هذا الجهاز".to_string())?;
+    if expected.trim() != k.check() {
+        return Err(WRONG_KEY.into());
+    }
+    let store = Store::open(&root, Some(k.clone()))?;
+    let entry = key_entry().ok_or("لا يمكن حفظ المفتاح في هذا الجهاز")?;
+    entry.set_password(&k.hex()).map_err(|x| format!("لا يمكن حفظ المفتاح في هذا الجهاز: {x}"))?;
+    *state.0.lock().map_err(|_| "local database busy".to_string())? = Some(store);
+    Ok(())
+}
+
 /// Open the store at start, and make a snapshot every 4 hours of use (checked every 10 minutes).
 pub fn init(app: &tauri::AppHandle) {
     use tauri::Manager;
@@ -708,12 +1054,16 @@ pub fn init(app: &tauri::AppHandle) {
         }
     };
     let state: tauri::State<OfflineState> = app.state();
-    match Store::open(&root) {
-        Ok(store) => {
-            log::info!("[offline] local database ready at {}", root.display());
-            *state.0.lock().unwrap() = Some(store);
-        }
-        Err(err) => log::error!("[offline] cannot open the local database: {err}"),
+    *LOCKED_ROOT.lock().unwrap() = Some(root.clone());
+    match load_key(&root) {
+        KeyLoad::Locked(why) => log::error!("[offline] local database locked: {why}"),
+        KeyLoad::Ready(key) => match Store::open(&root, key) {
+            Ok(store) => {
+                log::info!("[offline] local database ready at {} (encrypted: {})", root.display(), store.key.is_some());
+                *state.0.lock().unwrap() = Some(store);
+            }
+            Err(err) => log::error!("[offline] cannot open the local database: {err}"),
+        },
     }
     let handle = app.clone();
     tauri::async_runtime::spawn(async move {
@@ -759,11 +1109,107 @@ mod tests {
     fn sale(id: &str) -> Value {
         json!({"id": id, "kind": "sale.create", "userId": 1, "at": now_iso(), "payload": {"items": [{"productId": "p", "quantity": 1}]}})
     }
+    fn test_key() -> DbKey {
+        DbKey([7u8; 32])
+    }
+    /// every byte the PC keeps for this shop, as text (database, journal, backups)
+    fn all_bytes(root: &Path) -> Vec<u8> {
+        let mut out = Vec::new();
+        for dir in [root.to_path_buf(), root.join("journal"), root.join("backups")] {
+            for f in fs::read_dir(&dir).unwrap().flatten().filter(|f| f.path().is_file()) {
+                out.extend(fs::read(f.path()).unwrap());
+            }
+        }
+        out
+    }
+    fn contains(hay: &[u8], needle: &str) -> bool {
+        hay.windows(needle.len()).any(|w| w == needle.as_bytes())
+    }
+    fn customer_sale(id: &str) -> Value {
+        json!({"id": id, "kind": "sale.create", "userId": 1, "at": now_iso(), "payload": {"client": {"name": "ZZSECRETCUSTOMERZZ", "phone": "01099990000"}}})
+    }
+
+    #[test]
+    fn nothing_readable_on_disk_without_the_key() {
+        let root = tmp();
+        {
+            let s = Store::open(&root, Some(test_key())).unwrap();
+            s.enqueue(&customer_sale("c1111111"), &[json!({"ns": "client", "id": "c1", "data": {"name": "ZZSECRETCUSTOMERZZ"}})]).unwrap();
+            s.meta_set("deviceToken", Some("ZZDEVICETOKENZZ")).unwrap();
+            s.backup("manual").unwrap();
+        }
+        assert!(!is_plain(&root.join("sellx-offline.db")));
+        let bytes = all_bytes(&root);
+        for secret in ["ZZSECRETCUSTOMERZZ", "01099990000", "ZZDEVICETOKENZZ", "SQLite format 3"] {
+            assert!(!contains(&bytes, secret), "{secret} found in plain text");
+        }
+        // and with the key it all reads back
+        let s = Store::open(&root, Some(test_key())).unwrap();
+        assert_eq!(s.pending(10).unwrap()[0]["payload"]["client"]["name"], "ZZSECRETCUSTOMERZZ");
+        assert_eq!(s.meta_get("deviceToken").unwrap().as_deref(), Some("ZZDEVICETOKENZZ"));
+    }
+
+    #[test]
+    fn an_older_plain_pc_is_encrypted_at_first_start() {
+        let root = tmp();
+        {
+            let s = Store::open(&root, None).unwrap();
+            s.enqueue(&customer_sale("d1111111"), &[]).unwrap();
+            s.next_seq("receipt-2026").unwrap();
+            s.backup("manual").unwrap();
+        }
+        assert!(is_plain(&root.join("sellx-offline.db")), "older version: plain");
+        let mut s = Store::open(&root, Some(test_key())).unwrap();
+        assert!(!contains(&all_bytes(&root), "ZZSECRETCUSTOMERZZ"), "database, journal and backups all encrypted");
+        assert_eq!(s.pending(10).unwrap().len(), 1, "the queued sale is kept");
+        assert_eq!(s.next_seq("receipt-2026").unwrap(), 2, "receipt numbers continue");
+        assert!(s.status().unwrap()["startNote"].as_str().unwrap_or("").contains("تشفير"));
+        // the backups made before still restore (they were encrypted in place)
+        let b = list_backups(&root.join("backups")).unwrap();
+        assert!(b.iter().all(|b| verify_file(&root.join("backups").join(&b.name), Some(&test_key())).is_ok()));
+    }
+
+    #[test]
+    fn a_wrong_key_is_refused_and_the_data_left_untouched() {
+        let root = tmp();
+        {
+            let s = Store::open(&root, Some(test_key())).unwrap();
+            s.enqueue(&sale("e1111111"), &[]).unwrap();
+        }
+        let before = fs::read(root.join("sellx-offline.db")).unwrap();
+        assert_eq!(Store::open(&root, Some(DbKey([9u8; 32]))).err().as_deref(), Some(WRONG_KEY));
+        assert_eq!(fs::read(root.join("sellx-offline.db")).unwrap(), before, "not treated as damage");
+        assert!(fs::read_dir(&root).unwrap().flatten().all(|f| !f.file_name().to_string_lossy().contains("damaged")));
+        // the right key (e.g. back from the server) opens it with nothing lost
+        assert_eq!(Store::open(&root, Some(test_key())).unwrap().pending(10).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_lost_database_is_rebuilt_from_the_encrypted_journal() {
+        let root = tmp();
+        {
+            let s = Store::open(&root, Some(test_key())).unwrap();
+            s.enqueue(&customer_sale("f1111111"), &[]).unwrap();
+        }
+        for x in ["sellx-offline.db", "sellx-offline.db-wal", "sellx-offline.db-shm"] {
+            let _ = fs::remove_file(root.join(x));
+        }
+        let s = Store::open(&root, Some(test_key())).unwrap();
+        let p = s.pending(10).unwrap();
+        assert_eq!((p.len(), p[0]["payload"]["client"]["name"].as_str()), (1, Some("ZZSECRETCUSTOMERZZ")));
+    }
+
+    #[test]
+    fn key_fingerprint_matches_the_server() {
+        // the same value is asserted for keyCheckOf("07"*32) in be-st/scripts/syncE2E.ts
+        assert_eq!(test_key().check(), "a15f9289d8291fe4bbb92db08eaf2715");
+        assert_ne!(test_key().check(), DbKey([9u8; 32]).check());
+    }
 
     #[test]
     fn queue_order_mark_and_counts() {
         let root = tmp();
-        let s = Store::open(&root).unwrap();
+        let s = Store::open(&root, Some(test_key())).unwrap();
         s.enqueue(&sale("a1111111"), &[json!({"ns": "sale", "id": "a1111111", "data": {"id": "a1111111", "total": 10}})]).unwrap();
         s.enqueue(&sale("b2222222"), &[]).unwrap();
         s.enqueue(&sale("a1111111"), &[]).unwrap(); // same id twice: kept once
@@ -782,14 +1228,72 @@ mod tests {
     }
 
     #[test]
+    fn pruned_actions_are_not_queued_again_on_a_normal_start() {
+        let root = tmp();
+        {
+            let s = Store::open(&root, Some(test_key())).unwrap();
+            s.enqueue(&sale("g7777777"), &[]).unwrap();
+            s.mark(&[json!({"id": "g7777777", "status": "applied"})]).unwrap();
+            // confirmed long ago: pruned
+            s.conn.execute("UPDATE outbox SET done_at='2000-01-01T00:00:00Z'", []).unwrap();
+            assert_eq!(s.prune(30).unwrap(), 1);
+        }
+        let s = Store::open(&root, Some(test_key())).unwrap();
+        assert_eq!(s.pending(10).unwrap().len(), 0, "the journal is not replayed when the database is fine");
+    }
+
+    #[test]
+    fn restored_copy_continues_receipt_numbers() {
+        let root = tmp();
+        {
+            let s = Store::open(&root, Some(test_key())).unwrap();
+            assert_eq!(s.next_seq("receipt-2026").unwrap(), 1);
+            let mut a = sale("h8888888");
+            a["receiptNumber"] = json!("A-2026-000001");
+            s.enqueue(&a, &[]).unwrap();
+            s.backup("manual").unwrap();
+            for n in 2..=5 {
+                assert_eq!(s.next_seq("receipt-2026").unwrap(), n);
+                let mut a = sale(&format!("i{n}9999999"));
+                a["receiptNumber"] = json!(format!("A-2026-{n:06}"));
+                s.enqueue(&a, &[]).unwrap();
+            }
+            let name = list_backups(&root.join("backups")).unwrap()[0].name.clone();
+            s.stage_restore(&name).unwrap();
+        }
+        let s = Store::open(&root, Some(test_key())).unwrap();
+        assert_eq!(s.pending(10).unwrap().len(), 5, "journal re-adds the sales made after the backup");
+        assert_eq!(s.next_seq("receipt-2026").unwrap(), 6, "no printed number is used twice");
+    }
+
+    #[test]
+    fn a_server_error_stops_blocking_after_max_retries() {
+        let root = tmp();
+        let s = Store::open(&root, Some(test_key())).unwrap();
+        s.enqueue(&sale("j1010101"), &[]).unwrap();
+        s.enqueue(&sale("k1111110"), &[]).unwrap();
+        for _ in 0..MAX_SERVER_RETRIES - 1 {
+            s.mark(&[json!({"id": "j1010101", "status": "retry", "error": {"status": 500, "msg": "boom"}})]).unwrap();
+        }
+        assert_eq!(s.pending(10).unwrap()[0]["id"], "j1010101");
+        s.mark(&[json!({"id": "j1010101", "status": "retry", "error": {"status": 500, "msg": "boom"}})]).unwrap();
+        let p = s.pending(10).unwrap();
+        assert_eq!(p.len(), 1);
+        assert_eq!(p[0]["id"], "k1111110", "the next action is no longer blocked");
+        assert_eq!(s.counts().unwrap()["rejected"], 1);
+        s.set_status("j1010101", "pending").unwrap();
+        assert_eq!(s.pending(10).unwrap().len(), 2, "a person can send it again");
+    }
+
+    #[test]
     fn counter_survives_reopen() {
         let root = tmp();
         {
-            let s = Store::open(&root).unwrap();
+            let s = Store::open(&root, Some(test_key())).unwrap();
             assert_eq!(s.next_seq("receipt").unwrap(), 1);
             assert_eq!(s.next_seq("receipt").unwrap(), 2);
         }
-        let s = Store::open(&root).unwrap();
+        let s = Store::open(&root, Some(test_key())).unwrap();
         assert_eq!(s.next_seq("receipt").unwrap(), 3);
     }
 
@@ -797,7 +1301,7 @@ mod tests {
     fn journal_readds_lost_actions() {
         let root = tmp();
         {
-            let s = Store::open(&root).unwrap();
+            let s = Store::open(&root, Some(test_key())).unwrap();
             s.enqueue(&sale("c3333333"), &[]).unwrap();
             s.enqueue(&sale("d4444444"), &[]).unwrap();
         }
@@ -805,13 +1309,13 @@ mod tests {
         for suffix in ["", "-wal", "-shm"] {
             let _ = fs::remove_file(sidecar(&root.join("sellx-offline.db"), suffix));
         }
-        let mut s = Store::open(&root).unwrap();
+        let mut s = Store::open(&root, Some(test_key())).unwrap();
         let ids: Vec<String> = s.pending(10).unwrap().iter().map(|a| a["id"].as_str().unwrap().to_string()).collect();
         assert_eq!(ids, vec!["c3333333", "d4444444"]);
         assert!(s.status().unwrap()["startNote"].as_str().unwrap().contains("2"));
         // opening again re-adds nothing
         drop(s);
-        let s = Store::open(&root).unwrap();
+        let s = Store::open(&root, Some(test_key())).unwrap();
         assert_eq!(s.pending(10).unwrap().len(), 2);
     }
 
@@ -819,7 +1323,7 @@ mod tests {
     fn damaged_file_is_set_aside_and_restored_from_backup_plus_journal() {
         let root = tmp();
         {
-            let s = Store::open(&root).unwrap();
+            let s = Store::open(&root, Some(test_key())).unwrap();
             s.kv_put("product", "p1", Some(&json!({"id": "p1", "name": "tea"}))).unwrap();
             s.enqueue(&sale("e5555555"), &[]).unwrap();
             s.backup("manual").unwrap();
@@ -835,7 +1339,7 @@ mod tests {
             *b = 0xAB;
         }
         fs::write(&db, bytes).unwrap();
-        let s = Store::open(&root).unwrap();
+        let s = Store::open(&root, Some(test_key())).unwrap();
         let ids: Vec<String> = s.pending(10).unwrap().iter().map(|a| a["id"].as_str().unwrap().to_string()).collect();
         assert_eq!(ids, vec!["e5555555", "f6666666"], "backup + journal: nothing lost");
         assert_eq!(s.kv_get("product", "p1").unwrap().unwrap()["name"], "tea");
@@ -845,7 +1349,7 @@ mod tests {
     #[test]
     fn backup_verify_rotate_and_staged_restore() {
         let root = tmp();
-        let s = Store::open(&root).unwrap();
+        let s = Store::open(&root, Some(test_key())).unwrap();
         s.enqueue(&sale("g7777777"), &[]).unwrap();
         let b = s.backup("manual").unwrap();
         assert_eq!(b.pending, 1);
@@ -861,7 +1365,7 @@ mod tests {
         s.stage_restore(&b.name).unwrap();
         assert!(s.stage_restore("../etc/passwd").is_err());
         drop(s);
-        let mut s = Store::open(&root).unwrap();
+        let mut s = Store::open(&root, Some(test_key())).unwrap();
         // the restored file had g only; the journal re-adds h
         assert_eq!(s.pending(10).unwrap().len(), 2);
         assert!(s.status().unwrap()["startNote"].as_str().unwrap().contains("استعادة"));
@@ -871,7 +1375,7 @@ mod tests {
     #[test]
     fn offline_login() {
         let root = tmp();
-        let s = Store::open(&root).unwrap();
+        let s = Store::open(&root, Some(test_key())).unwrap();
         s.save_login("Mona", "secret-1", &json!({"id": 7, "fullname": "Mona"})).unwrap();
         assert_eq!(s.check_login("mona", "secret-1").unwrap()["profile"]["id"], 7);
         assert!(s.check_login("mona", "wrong").is_err());
@@ -884,11 +1388,13 @@ mod tests {
     fn mirror_gets_every_action() {
         let root = tmp();
         let mirror = tmp();
-        let mut s = Store::open(&root).unwrap();
+        let mut s = Store::open(&root, Some(test_key())).unwrap();
         s.enqueue(&sale("i9999999"), &[]).unwrap();
         s.set_mirror(Some(mirror.to_string_lossy().to_string())).unwrap();
         s.enqueue(&sale("j0000000"), &[]).unwrap();
         let text: String = fs::read_dir(&mirror).unwrap().flatten().map(|e| fs::read_to_string(e.path()).unwrap()).collect();
-        assert!(text.contains("i9999999") && text.contains("j0000000"), "copied so far + new");
+        assert!(!text.contains("i9999999") && !text.contains("j0000000"), "the USB copy is encrypted");
+        let ids: Vec<String> = text.lines().filter_map(|l| s.unseal(l)).map(|v| v["id"].as_str().unwrap_or("").to_string()).collect();
+        assert!(ids.contains(&"i9999999".into()) && ids.contains(&"j0000000".into()), "copied so far + new");
     }
 }

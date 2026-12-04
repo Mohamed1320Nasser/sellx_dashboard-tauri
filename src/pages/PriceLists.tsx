@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
 import { Tags, Plus, Edit, Trash2, Percent, Search, X, Users, ChevronRight, ChevronLeft } from "lucide-react";
-import { Layout } from "../components/layout";
 import { Button, ConfirmDialog, Modal } from "../components/ui";
 import { useSessionAuthStore } from "../stores/sessionAuthStore";
 import { useCategories } from "../hooks/api/useCategories";
@@ -74,7 +73,7 @@ export const PriceCell: React.FC<{
           }}
           placeholder={unpriced ? "بدون سعر" : resolved ? String(resolved.price) : ""}
           title={unpriced ? "بدون سعر: لا يُباع حتى تكتب سعره" : undefined}
-          className={`w-24 rounded-lg border px-2 py-1 text-center text-sm focus:border-indigo-500 focus:ring-indigo-500 ${
+          className={`w-24 rounded-lg border px-2 py-1 text-center text-sm focus:border-primary-500 focus:ring-primary-500 ${
             unpriced
               ? "border-amber-400 bg-amber-50 placeholder:text-xs placeholder:text-amber-700"
               : own ? "border-gray-300 font-semibold text-gray-900" : "border-dashed border-gray-300 placeholder:text-gray-500"
@@ -200,7 +199,7 @@ const PriceLists: React.FC = () => {
   const totalPages: number = grid?.totalPages || 1;
 
   return (
-    <Layout>
+    <>
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -231,7 +230,7 @@ const PriceLists: React.FC = () => {
                 <div>
                   <div className="flex items-center gap-2">
                     <h3 className="text-lg font-bold text-gray-900">{list.name}</h3>
-                    {list.isDefault && <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-xs font-medium text-indigo-700">الأساسية</span>}
+                    {list.isDefault && <span className="rounded-full bg-primary-100 px-2 py-0.5 text-xs font-medium text-primary-700">الأساسية</span>}
                     {!list.active && <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600">موقوفة</span>}
                   </div>
                   <p className="text-sm text-gray-600 mt-1">{describeFormula(list)}</p>
@@ -259,7 +258,7 @@ const PriceLists: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => toggleList.mutate({ id: list.id, companyId, active: !list.active })}
-                    className="font-medium text-indigo-600 hover:underline"
+                    className="font-medium text-primary-600 hover:underline"
                   >
                     {list.active ? "إيقاف" : "تفعيل"}
                   </button>
@@ -285,7 +284,7 @@ const PriceLists: React.FC = () => {
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="بحث بالاسم أو الباركود"
-                  className="w-56 rounded-lg border border-gray-300 pr-9 pl-3 py-2 text-sm focus:border-indigo-500 focus:ring-indigo-500"
+                  className="w-56 rounded-lg border border-gray-300 pr-9 pl-3 py-2 text-sm focus:border-primary-500 focus:ring-primary-500"
                 />
               </div>
               <select
@@ -294,7 +293,7 @@ const PriceLists: React.FC = () => {
                   setCategoryId(e.target.value);
                   setPage(1);
                 }}
-                className="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-indigo-500"
+                className="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-primary-500"
               >
                 <option value="">كل الفئات</option>
                 {categories.map((c) => (
@@ -332,7 +331,7 @@ const PriceLists: React.FC = () => {
           </div>
 
           <div className="overflow-x-auto">
-            <table className="min-w-full text-sm">
+            <table className="rtable min-w-full text-sm">
               <thead className="bg-gray-50 text-gray-600">
                 <tr>
                   <th className="px-4 py-3 text-right font-medium">المنتج</th>
@@ -409,7 +408,7 @@ const PriceLists: React.FC = () => {
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
               placeholder="مثال: جملة"
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-indigo-500 focus:ring-indigo-500"
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-primary-500 focus:ring-primary-500"
             />
           </div>
           {editing !== "new" && editing?.isDefault ? (
@@ -429,7 +428,7 @@ const PriceLists: React.FC = () => {
                     <label
                       key={value}
                       className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 ${
-                        form.method === value ? "border-indigo-500 bg-indigo-50" : "border-gray-200"
+                        form.method === value ? "border-primary-500 bg-primary-50" : "border-gray-200"
                       }`}
                     >
                       <input
@@ -455,7 +454,7 @@ const PriceLists: React.FC = () => {
                     step="0.01"
                     value={form.percent}
                     onChange={(e) => setForm({ ...form, percent: e.target.value })}
-                    className="w-40 rounded-lg border border-gray-300 px-3 py-2 focus:border-indigo-500 focus:ring-indigo-500"
+                    className="w-40 rounded-lg border border-gray-300 px-3 py-2 focus:border-primary-500 focus:ring-primary-500"
                     dir="ltr"
                   />
                   <p className="mt-1 text-xs text-gray-500">
@@ -485,7 +484,7 @@ const PriceLists: React.FC = () => {
               <select
                 value={adjustForm.priceListId}
                 onChange={(e) => setAdjustForm({ ...adjustForm, priceListId: e.target.value })}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-indigo-500 focus:ring-indigo-500"
+                className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-primary-500 focus:ring-primary-500"
               >
                 {activeLists.map((l) => (
                   <option key={l.id} value={l.id}>
@@ -499,7 +498,7 @@ const PriceLists: React.FC = () => {
               <select
                 value={adjustForm.categoryId}
                 onChange={(e) => setAdjustForm({ ...adjustForm, categoryId: e.target.value })}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-indigo-500 focus:ring-indigo-500"
+                className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-primary-500 focus:ring-primary-500"
               >
                 <option value="">كل المنتجات</option>
                 {categories.map((c) => (
@@ -518,7 +517,7 @@ const PriceLists: React.FC = () => {
               value={adjustForm.percent}
               onChange={(e) => setAdjustForm({ ...adjustForm, percent: e.target.value })}
               placeholder="مثال: 10 للزيادة أو -5 للتخفيض"
-              className="w-56 rounded-lg border border-gray-300 px-3 py-2 focus:border-indigo-500 focus:ring-indigo-500"
+              className="w-56 rounded-lg border border-gray-300 px-3 py-2 focus:border-primary-500 focus:ring-primary-500"
               dir="ltr"
             />
           </div>
@@ -562,7 +561,7 @@ const PriceLists: React.FC = () => {
         cancelText="رجوع"
         isLoading={deleteList.isPending}
       />
-    </Layout>
+    </>
   );
 };
 

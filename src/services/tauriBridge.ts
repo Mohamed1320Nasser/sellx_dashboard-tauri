@@ -161,7 +161,6 @@ if (isTauri && typeof window !== 'undefined') {
       // For backward compat: the old Electron code expected this to
       // work with receiptData directly. In Tauri we need an image.
       // Return success and let the calling code handle image capture.
-      console.log('[tauriBridge] printReceipt called — use printReceiptImage for image-based printing');
       return { success: true };
     },
     printLabel: async (labelData: any, config?: any) => {

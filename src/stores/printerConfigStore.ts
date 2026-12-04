@@ -139,6 +139,117 @@ const DEFAULT_CONFIG: PrinterConfig = {
   usbProductId: '',
 };
 
+// ═══════════════════════════════════════════════════════════════════════
+// WHERE EACH SETTING LIVES
+// Printers differ from PC to PC, so which printer prints what (and its paper and USB details)
+// is kept on this PC. Receipt texts, labels and the rest are the shop's and live on the server.
+// The server still keeps the last saved printers: a new PC starts from them.
+// ═══════════════════════════════════════════════════════════════════════
+
+const DEVICE_FIELDS = ['printerAssignments', 'printerName', 'paperWidth', 'useNativeUsb', 'usbVendorId', 'usbProductId'] as const;
+type DeviceSettings = Pick<PrinterConfig, (typeof DEVICE_FIELDS)[number]>;
+
+const deviceKey = (companyId: number) => `sellx.printer.device.${companyId}`;
+/** last settings read from the server, so printing keeps its settings with no internet */
+const companyCacheKey = (companyId: number) => `sellx.printer.company.${companyId}`;
+
+function readJson<T>(key: string): T | null {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null; // storage blocked or damaged: fall back to the server / defaults
+  }
+}
+function writeJson(key: string, value: unknown) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* storage blocked: the settings still apply until the app closes */
+  }
+}
+
+const pickDevice = (c: PrinterConfig): DeviceSettings => ({
+  printerAssignments: { ...c.printerAssignments },
+  printerName: c.printerName,
+  paperWidth: c.paperWidth,
+  useNativeUsb: c.useNativeUsb,
+  usbVendorId: c.usbVendorId,
+  usbProductId: c.usbProductId,
+});
+
+/** A device record from storage, checked field by field (an old or damaged one never breaks printing) */
+function readDevice(companyId: number): Partial<DeviceSettings> | null {
+  const d = readJson<Partial<DeviceSettings>>(deviceKey(companyId));
+  if (!d || typeof d !== 'object') return null;
+  const out: Partial<DeviceSettings> = {};
+  if (d.printerAssignments && typeof d.printerAssignments === 'object') {
+    out.printerAssignments = { ...DEFAULT_CONFIG.printerAssignments };
+    for (const k of Object.keys(out.printerAssignments) as PrinterType[]) {
+      const v = (d.printerAssignments as Record<string, unknown>)[k];
+      if (typeof v === 'string') out.printerAssignments[k] = v;
+    }
+  }
+  if (typeof d.printerName === 'string') out.printerName = d.printerName;
+  if (d.paperWidth === '58mm' || d.paperWidth === '80mm') out.paperWidth = d.paperWidth;
+  if (typeof d.useNativeUsb === 'boolean') out.useNativeUsb = d.useNativeUsb;
+  if (typeof d.usbVendorId === 'string') out.usbVendorId = d.usbVendorId;
+  if (typeof d.usbProductId === 'string') out.usbProductId = d.usbProductId;
+  return out;
+}
+
+const num = (v: unknown, fallback: number) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
+
+/** The server's record in the app's shape (handles the older field names too) */
+function fromServer(config: any): PrinterConfig {
+  let printerAssignments: PrinterAssignments = {
+    receipt: config.receiptPrinter || '',
+    purchase: config.purchasePrinter || '',
+    barcode: config.barcodePrinter || '',
+    quote: config.quotePrinter || '',
+    payment: config.paymentPrinter || '',
+  };
+  // older records had one printer for everything
+  if (!Object.values(printerAssignments).some(Boolean) && config.printerName) {
+    const p = config.printerName;
+    printerAssignments = { receipt: p, purchase: p, barcode: p, quote: p, payment: p };
+  }
+  return {
+    ...DEFAULT_CONFIG,
+    printerAssignments,
+    printerName: config.printerName || '',
+    connectionType: String(config.connectionType || 'LAN').toLowerCase() === 'usb' ? 'usb' : 'lan',
+    ipAddress: config.ipAddress || DEFAULT_CONFIG.ipAddress,
+    port: num(config.port, DEFAULT_CONFIG.port),
+    paperWidth: config.paperWidth === 'MM_58' ? '58mm' : '80mm',
+    // 0 is a valid margin, so only a missing value takes the default
+    marginTop: num(config.marginTop, DEFAULT_CONFIG.marginTop),
+    marginBottom: num(config.marginBottom, DEFAULT_CONFIG.marginBottom),
+    labelWidth: config.labelWidth || DEFAULT_CONFIG.labelWidth,
+    labelHeight: config.labelHeight || DEFAULT_CONFIG.labelHeight,
+    labelFontSize: config.labelFontSize || DEFAULT_CONFIG.labelFontSize,
+    barcodeFormat: config.barcodeFormat || DEFAULT_CONFIG.barcodeFormat,
+    barcodeHeight: config.barcodeHeight || DEFAULT_CONFIG.barcodeHeight,
+    barcodeWidth: config.barcodeWidth || DEFAULT_CONFIG.barcodeWidth,
+    showBarcodeText: config.showBarcodeText ?? true,
+    showCompanyLogo: config.showCompanyLogo ?? config.showLogo ?? true,
+    showOrderId: config.showOrderId ?? true,
+    showTaxBreakdown: config.showTaxBreakdown ?? true,
+    showQrCode: config.showQrCode ?? config.showQRCode ?? false,
+    headerText: config.headerText || '',
+    // an empty footer is a choice; only a missing one takes the default
+    footerText: config.footerText ?? DEFAULT_CONFIG.footerText,
+    invoiceTerms: config.invoiceTerms || '',
+    commercialRegister: config.commercialRegister || '',
+    autoPrintOnPayment: config.autoPrintOnPayment ?? false,
+    autoCut: config.autoCut ?? config.cutPaper ?? true,
+    printCopies: Math.min(5, Math.max(1, num(config.printCopies, 1))),
+    useNativeUsb: config.useNativeUsb ?? false,
+    usbVendorId: config.usbVendorId || '',
+    usbProductId: config.usbProductId || '',
+  };
+}
+
 export const usePrinterConfigStore = create<PrinterConfigStore>((set, get) => ({
   ...DEFAULT_CONFIG,
   isLoading: false,
@@ -146,108 +257,46 @@ export const usePrinterConfigStore = create<PrinterConfigStore>((set, get) => ({
 
   loadConfig: async (companyId: number) => {
     set({ isLoading: true, error: null });
+    let shop: PrinterConfig;
+    let error: string | null = null;
+    let fromNetwork = false;
     try {
       const response = await apiClient.get(`/printer-config?companyId=${companyId}`);
-
-      if (response.data.success && response.data.data) {
-        const config = response.data.data;
-
-        // ── MIGRATION LOGIC: Load from database fields ──
-        let printerAssignments: PrinterAssignments = {
-          receipt: config.receiptPrinter || '',
-          purchase: config.purchasePrinter || '',
-          barcode: config.barcodePrinter || '',
-          quote: config.quotePrinter || '',
-          payment: config.paymentPrinter || '',
-        };
-
-        // Fallback: If no DB assignments but old printerName exists, migrate
-        const hasAnyAssignment =
-          config.receiptPrinter || config.purchasePrinter || config.barcodePrinter ||
-          config.quotePrinter || config.paymentPrinter;
-
-        if (!hasAnyAssignment && config.printerName) {
-          console.log('[Migration] Converting single printer to multi-printer assignments');
-          const oldPrinter = config.printerName;
-          printerAssignments = {
-            receipt: oldPrinter,
-            purchase: oldPrinter,
-            barcode: oldPrinter,
-            quote: oldPrinter,
-            payment: oldPrinter,
-          };
-        }
-
-        set({
-          // NEW: Multi-printer assignments
-          printerAssignments,
-
-          // Keep old field for backward compatibility
-          printerName: config.printerName || '',
-
-          // Handle both old (USB/LAN) and new (usb/lan) formats
-          connectionType: (config.connectionType || 'LAN').toLowerCase() as 'usb' | 'lan',
-          ipAddress: config.ipAddress || '192.168.1.50',
-          port: config.port || 9100,
-          paperWidth: config.paperWidth === 'MM_58' ? '58mm' : '80mm',
-          marginTop: config.marginTop || 5,
-          marginBottom: config.marginBottom || 5,
-          labelWidth: config.labelWidth || 40,
-          labelHeight: config.labelHeight || 30,
-          labelFontSize: config.labelFontSize || 12,
-          barcodeFormat: config.barcodeFormat || 'CODE128',
-          barcodeHeight: config.barcodeHeight || 60,
-          barcodeWidth: config.barcodeWidth || 2,
-          showBarcodeText: config.showBarcodeText ?? true,
-          // Handle both old and new field names
-          showCompanyLogo: config.showCompanyLogo ?? config.showLogo ?? true,
-          showOrderId: config.showOrderId ?? true,
-          showTaxBreakdown: config.showTaxBreakdown ?? true,
-          showQrCode: config.showQrCode ?? config.showQRCode ?? false,
-          headerText: config.headerText || '',
-          footerText: config.footerText || 'شكراً لزيارتكم',
-          invoiceTerms: config.invoiceTerms || '',
-          commercialRegister: config.commercialRegister || '',
-          autoPrintOnPayment: config.autoPrintOnPayment ?? false,
-          autoCut: config.autoCut ?? config.cutPaper ?? true,
-          printCopies: config.printCopies || 1,
-          // Native USB printing
-          useNativeUsb: config.useNativeUsb ?? false,
-          usbVendorId: config.usbVendorId || '',
-          usbProductId: config.usbProductId || '',
-          isLoading: false,
-        });
-      } else {
-        // No config found, use defaults
-        set({ ...DEFAULT_CONFIG, isLoading: false });
-      }
-    } catch (error) {
-      console.error('Failed to load printer config:', error);
-      set({ isLoading: false, error: 'فشل تحميل الإعدادات' });
-      // Use defaults on error
-      set({ ...DEFAULT_CONFIG });
+      const data = response.data?.success ? response.data.data : null;
+      shop = data ? fromServer(data) : { ...DEFAULT_CONFIG };
+      if (data) writeJson(companyCacheKey(companyId), data);
+      fromNetwork = true;
+    } catch (e) {
+      console.error('Failed to load printer config:', e);
+      // no internet: keep printing with the last settings this PC saw
+      const cached = readJson<any>(companyCacheKey(companyId));
+      shop = cached ? fromServer(cached) : { ...DEFAULT_CONFIG };
+      if (!cached) error = 'تعذر تحميل إعدادات الطباعة من الخادم. تحقق من الاتصال ثم أعد فتح الصفحة.';
     }
+
+    const device = readDevice(companyId);
+    // first run on this PC: it starts from the printers last saved for the shop, and keeps them from now on
+    if (!device && fromNetwork) writeJson(deviceKey(companyId), pickDevice(shop));
+
+    set({ ...shop, ...(device ?? {}), isLoading: false, error });
   },
 
   saveConfig: async (companyId: number) => {
     set({ isLoading: true, error: null });
+    const state = get();
+    // this PC's printers are saved first: they need no internet
+    writeJson(deviceKey(companyId), pickDevice(state));
     try {
-      const state = get();
-
       const payload = {
         companyId,
-
-        // NEW: Multi-printer assignments (send as individual fields to match DB schema)
+        // the shop's copy of the printers: the starting point for a new PC
         receiptPrinter: state.printerAssignments.receipt,
         purchasePrinter: state.printerAssignments.purchase,
         barcodePrinter: state.printerAssignments.barcode,
         quotePrinter: state.printerAssignments.quote,
         paymentPrinter: state.printerAssignments.payment,
-
-        // Keep old field for backward compatibility
         printerName: state.printerName,
-
-        connectionType: state.connectionType.toUpperCase() as 'USB' | 'LAN',  // Convert to uppercase for backend
+        connectionType: state.connectionType.toUpperCase() as 'USB' | 'LAN',
         ipAddress: state.ipAddress,
         port: state.port,
         paperWidth: state.paperWidth === '58mm' ? 'MM_58' : 'MM_80',
@@ -260,7 +309,6 @@ export const usePrinterConfigStore = create<PrinterConfigStore>((set, get) => ({
         barcodeHeight: state.barcodeHeight,
         barcodeWidth: state.barcodeWidth,
         showBarcodeText: state.showBarcodeText,
-        // Map to old database field names for backward compatibility
         showLogo: state.showCompanyLogo,
         showOrderId: state.showOrderId,
         showTaxBreakdown: state.showTaxBreakdown,
@@ -272,25 +320,24 @@ export const usePrinterConfigStore = create<PrinterConfigStore>((set, get) => ({
         autoPrintOnPayment: state.autoPrintOnPayment,
         cutPaper: state.autoCut,
         printCopies: state.printCopies,
-        // Native USB printing
         useNativeUsb: state.useNativeUsb,
         usbVendorId: state.usbVendorId,
         usbProductId: state.usbProductId,
       };
 
       const response = await apiClient.post('/printer-config', payload);
-
       if (!response.data.success) {
         throw new Error(response.data.message || 'فشل حفظ الإعدادات');
       }
+      writeJson(companyCacheKey(companyId), { ...payload, showCompanyLogo: state.showCompanyLogo, showQrCode: state.showQrCode, autoCut: state.autoCut });
       set({ isLoading: false });
     } catch (error: any) {
       console.error('Failed to save printer config:', error);
-      set({
-        isLoading: false,
-        error: error.response?.data?.message || 'فشل حفظ الإعدادات'
-      });
-      throw error;
+      const message = error.response?.data?.message
+        ? `حُفظت طابعات هذا الجهاز، لكن تعذر حفظ باقي الإعدادات: ${error.response.data.message}`
+        : 'حُفظت طابعات هذا الجهاز، لكن تعذر حفظ باقي الإعدادات (نص الفاتورة والملصقات). تحقق من الاتصال وأعد الحفظ.';
+      set({ isLoading: false });
+      throw new Error(message);
     }
   },
 

@@ -1,7 +1,29 @@
 // Session-based Authentication Service (inspired by eduloom flow)
-// Supports both sessionStorage (default) and localStorage (remember me)
+// Keeps the sign-in on this device (localStorage) unless the user unticks "keep me signed in" (sessionStorage)
+
 
 import { getApiConfig } from "@/shared/api/config";
+
+const DEVICE_KEY = "sellx.deviceId";
+/**
+ * This browser's (or desktop app's) own id, made once and kept: the server keeps one session per
+ * device, so two PCs with the same browser are never mistaken for one (one would sign the other out).
+ */
+export function deviceId(): string {
+  try {
+    let id = localStorage.getItem(DEVICE_KEY);
+    if (!id) {
+      id =
+        typeof crypto !== "undefined" && "randomUUID" in crypto
+          ? crypto.randomUUID()
+          : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+      localStorage.setItem(DEVICE_KEY, id);
+    }
+    return id;
+  } catch {
+    return `tmp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+  }
+}
 
 interface AuthResponse {
   success: boolean;
@@ -82,7 +104,7 @@ class SessionAuthService {
         body: JSON.stringify({
           emailOrUsername: emailOrUsername,
           password,
-          identifier: navigator.userAgent,
+          identifier: deviceId(),
           source: "web",
           rememberMe: rememberMe,
         }),

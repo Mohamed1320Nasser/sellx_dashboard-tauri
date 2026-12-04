@@ -47,6 +47,7 @@ export interface Stocktake {
   startedAt: string;
   completedAt?: string | null;
   category?: { id: string; name: string } | null;
+  warehouse?: { id: string; name: string } | null;
   user?: { id: number; fullname: string };
   completedBy?: { id: number; fullname: string } | null;
   summary: StocktakeSummary;
@@ -54,7 +55,7 @@ export interface Stocktake {
 }
 
 export const stocktakeService = {
-  start: (data: { companyId: number; categoryId?: string; notes?: string }): Promise<any> =>
+  start: (data: { companyId: number; warehouseId?: string; categoryId?: string; notes?: string }): Promise<any> =>
     apiClient.post("/stocktake/new", data),
 
   getList: (params: { companyId: number; page?: number; limit?: number; search?: string; status?: StocktakeStatus }): Promise<any> =>

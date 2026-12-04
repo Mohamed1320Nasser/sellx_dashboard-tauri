@@ -30,11 +30,12 @@ export const ReceiptsTab: React.FC = () => {
       {/* Paper Width */}
       <Card className="p-6">
         <div className="flex items-center gap-3 mb-4">
-          <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg flex items-center justify-center">
+          <div className="w-10 h-10 bg-gradient-to-br from-primary-500 to-primary-600 rounded-lg flex items-center justify-center">
             <Receipt className="w-5 h-5 text-white" />
           </div>
           <h3 className="text-lg font-semibold text-gray-900">
             عرض الورق
+            <span className="mr-2 rounded-full bg-gray-100 px-2 py-0.5 align-middle text-xs font-medium text-gray-600">لهذا الجهاز فقط</span>
           </h3>
         </div>
 

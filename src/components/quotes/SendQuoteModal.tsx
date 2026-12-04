@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useDialog } from "../ui/useDialog";
 import toast from "react-hot-toast";
 import { useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, Copy, Download, ExternalLink, Loader2, MessageCircle, RefreshCw, Share2, X } from "lucide-react";
@@ -32,6 +33,7 @@ function canShareFile(file: File | null) {
  * tap (browsers block share sheets and new tabs that come after a slow step).
  */
 const SendQuoteModal: React.FC<Props> = ({ quote, onClose, companyId, companyName = "" }) => {
+  const panelRef = useDialog<HTMLDivElement>(true, onClose);
   const queryClient = useQueryClient();
   const [phase, setPhase] = useState<Phase>("preparing");
   const [error, setError] = useState("");
@@ -137,7 +139,7 @@ const SendQuoteModal: React.FC<Props> = ({ quote, onClose, companyId, companyNam
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="send-quote-title">
       <div className="absolute inset-0 bg-black/50" onClick={onClose} />
-      <div className="relative flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl bg-white shadow-xl sm:rounded-2xl">
+      <div ref={panelRef} tabIndex={-1} className="relative flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl bg-white shadow-xl outline-none sm:rounded-2xl">
         <div className="flex items-start justify-between gap-3 border-b border-gray-100 px-5 py-4">
           <div className="min-w-0">
             <h3 id="send-quote-title" className="text-lg font-bold text-gray-900">

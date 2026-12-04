@@ -1,10 +1,10 @@
 import React, { useMemo, useState } from 'react';
+import { PageHeader } from '../components/ui';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, Download, FileText, Search, X } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { Layout } from '../components/layout';
-import { HeaderAction } from '../components/common/HeaderAction';
+import { HeaderAction } from '../components/ui/HeaderAction';
 import { formatCurrency, formatNumber } from '../utils';
 import { formatTableDate } from '../utils/dateUtils';
 import { exportReportToExcel, type ReportColumn } from '../utils/reportExport';
@@ -162,13 +162,9 @@ const AgingReport: React.FC<{ kind: Kind }> = ({ kind }) => {
   };
 
   return (
-    <Layout>
+    <>
       <div className="w-full space-y-5">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">{t.title}</h1>
-            <p className="mt-1 text-sm text-gray-600">{t.sub}</p>
-          </div>
+        <PageHeader title={<>{t.title}</>} subtitle={<>{t.sub}</>}>
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex h-9 overflow-hidden rounded-lg border border-gray-200 bg-white text-sm font-medium">
               {(['customers', 'suppliers'] as Kind[]).map(k => (
@@ -183,7 +179,7 @@ const AgingReport: React.FC<{ kind: Kind }> = ({ kind }) => {
             </div>
             <HeaderAction icon={Download} label="Excel" onClick={handleExport} busy={exporting} disabled={!rows.length} />
           </div>
-        </div>
+        </PageHeader>
 
         {error ? (
           <div className={`${card} flex items-center gap-2 p-5 text-sm text-red-700`}>
@@ -265,7 +261,7 @@ const AgingReport: React.FC<{ kind: Kind }> = ({ kind }) => {
                 <p className="px-5 py-10 text-center text-sm text-gray-500">{rows.length ? 'لا توجد نتائج مطابقة' : t.empty}</p>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[52rem] text-sm">
+                  <table className="rtable w-full min-w-[52rem] text-sm">
                     <thead className="bg-gray-50 text-xs text-gray-500">
                       <tr>
                         <th className="px-5 py-2.5 text-right font-medium">{t.party}</th>
@@ -370,7 +366,7 @@ const AgingReport: React.FC<{ kind: Kind }> = ({ kind }) => {
           </>
         )}
       </div>
-    </Layout>
+    </>
   );
 };
 

@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { PageHeader } from '../../components/ui';
 import {
   Plus,
   Edit,
@@ -11,7 +12,6 @@ import {
   ToggleLeft,
   ToggleRight,
 } from "lucide-react";
-import { Layout } from "../../components/layout";
 import {
   Button,
   Card,
@@ -117,6 +117,7 @@ const TaxSettings: React.FC = () => {
     },
     {
       key: "description",
+      mobile: "hide",
       label: "الوصف",
       render: (tax: TaxSetting) => (
         <span className="text-gray-600 text-sm">
@@ -159,6 +160,7 @@ const TaxSettings: React.FC = () => {
     },
     {
       key: "createdAt",
+      mobile: "hide",
       label: "تاريخ الإنشاء",
       render: (tax: TaxSetting) => (
         <div className="flex items-center gap-2 text-gray-600">
@@ -353,23 +355,17 @@ const TaxSettings: React.FC = () => {
   );
 
   return (
-    <Layout>
+    <>
       <div className="w-full space-y-6">
         {/* Header */}
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">إعدادات الضرائب</h1>
-            <p className="text-gray-600 mt-1">
-              إدارة نسب الضرائب المطبقة على المبيعات
-            </p>
-          </div>
+        <PageHeader title="إعدادات الضرائب" subtitle="إدارة نسب الضرائب المطبقة على المبيعات">
           <PermissionGuard permission="canManageUserRoles">
             <Button onClick={() => setShowCreateModal(true)}>
               <Plus className="w-4 h-4 ml-2" />
               إضافة ضريبة جديدة
             </Button>
           </PermissionGuard>
-        </div>
+        </PageHeader>
 
         {/* Tax Settings Table */}
         <DataTable<TaxSetting>
@@ -489,7 +485,7 @@ const TaxSettings: React.FC = () => {
           type="danger"
         />
       </div>
-    </Layout>
+    </>
   );
 };
 

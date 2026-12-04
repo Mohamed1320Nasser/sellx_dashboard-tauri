@@ -21,7 +21,6 @@ import {
   History,
   ChevronLeft,
 } from 'lucide-react';
-import { Layout } from '../layout';
 import { Button, Card, DataTable, Badge, StatsCard } from '../ui';
 import type { Column } from '../ui/DataTable';
 import { DateRangeFilter, type DateRange } from '../filters';
@@ -40,7 +39,7 @@ import {
 } from './statementData';
 import { downloadStatementPdf, printStatementA4 } from './statementExport';
 import { formatTableDate } from '../../utils/dateUtils';
-import { HeaderAction, HeaderDivider } from '../common/HeaderAction';
+import { HeaderAction, HeaderDivider } from '../ui/HeaderAction';
 
 const BADGE: Record<string, 'default' | 'primary' | 'success' | 'warning' | 'error'> = {
   OPENING: 'default',
@@ -193,7 +192,7 @@ const StatementView: React.FC<{ kind: StatementKind; id: number }> = ({ kind, id
   );
 
   return (
-    <Layout>
+    <>
       <div className="space-y-5">
         {/* Header */}
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -337,7 +336,7 @@ const StatementView: React.FC<{ kind: StatementKind; id: number }> = ({ kind, id
           companyId={companyId}
         />
       )}
-    </Layout>
+    </>
   );
 };
 

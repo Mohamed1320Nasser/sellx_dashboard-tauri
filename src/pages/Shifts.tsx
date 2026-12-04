@@ -1,4 +1,6 @@
 import React, { useState } from "react";
+import { PageHeader } from '../components/ui';
+import AccountPicker from "../components/common/AccountPicker";
 import {
   Plus,
   Clock,
@@ -12,7 +14,6 @@ import {
   User,
   Calendar,
 } from "lucide-react";
-import { Layout } from "../components/layout";
 import { Button, Card, Input, Modal, Select, DataTable, Badge } from "../components/ui";
 import type { Column } from "../components/ui/DataTable";
 import { useSessionAuthStore } from "../stores/sessionAuthStore";
@@ -30,7 +31,7 @@ import type { Shift, CashMovement } from "../services/shiftService";
 import { useNavigate } from "react-router-dom";
 import { printShiftReport } from "../services/printService";
 import toast from "react-hot-toast";
-import { HeaderAction } from '../components/common/HeaderAction';
+import { HeaderAction } from '../components/ui/HeaderAction';
 
 const METHOD_LABELS: Record<string, string> = {
   CASH: "نقدي",
@@ -59,11 +60,13 @@ const Shifts: React.FC = () => {
     registerId: "",
     openingBalance: "",
     notes: "",
+    accountId: "",
   });
 
   const [closeFormData, setCloseFormData] = useState({
     actualCash: "",
     closingNotes: "",
+    accountId: "",
   });
 
   const [cashMovementFormData, setCashMovementFormData] = useState({
@@ -72,6 +75,7 @@ const Shifts: React.FC = () => {
     reason: "",
     reference: "",
     notes: "",
+    accountId: "",
   });
 
   // API hooks
@@ -107,7 +111,7 @@ const Shifts: React.FC = () => {
       label: "رقم الوردية",
       render: (shift: Shift) => (
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-blue-500/30">
+          <div className="w-10 h-10 bg-gradient-to-br from-primary-500 to-primary-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-primary-500/30">
             <Clock className="w-5 h-5 text-white" />
           </div>
           <span className="font-medium text-primary-600">
@@ -135,6 +139,7 @@ const Shifts: React.FC = () => {
     },
     {
       key: "openingBalance",
+      mobile: "hide",
       label: "الرصيد الافتتاحي",
       render: (shift: Shift) => (
         <span className="font-bold text-gray-900">
@@ -203,6 +208,7 @@ const Shifts: React.FC = () => {
       registerId: openFormData.registerId,
       openingBalance: parseFloat(openFormData.openingBalance),
       notes: openFormData.notes || undefined,
+      accountId: openFormData.accountId || undefined,
     });
 
     setShowOpenModal(false);
@@ -259,6 +265,7 @@ const Shifts: React.FC = () => {
         companyId: company?.companyId || 0,
         actualCash: parseFloat(closeFormData.actualCash),
         closingNotes: closeFormData.closingNotes || undefined,
+        accountId: closeFormData.accountId || undefined,
       },
     });
 
@@ -288,6 +295,7 @@ const Shifts: React.FC = () => {
       reason: cashMovementFormData.reason,
       reference: cashMovementFormData.reference || undefined,
       notes: cashMovementFormData.notes || undefined,
+      accountId: cashMovementFormData.type === "BANK_DEPOSIT" ? cashMovementFormData.accountId || undefined : undefined,
     });
 
     setShowCashMovementModal(false);
@@ -299,6 +307,7 @@ const Shifts: React.FC = () => {
       registerId: "",
       openingBalance: "",
       notes: "",
+      accountId: "",
     });
   };
 
@@ -306,6 +315,7 @@ const Shifts: React.FC = () => {
     setCloseFormData({
       actualCash: "",
       closingNotes: "",
+      accountId: "",
     });
   };
 
@@ -316,6 +326,7 @@ const Shifts: React.FC = () => {
       reason: "",
       reference: "",
       notes: "",
+      accountId: "",
     });
   };
 
@@ -347,23 +358,17 @@ const Shifts: React.FC = () => {
   ];
 
   return (
-    <Layout>
+    <>
       <div className="w-full space-y-6">
         {/* Header */}
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">إدارة الورديات</h1>
-            <p className="text-gray-600 mt-1">
-              إدارة الورديات والحركات النقدية
-            </p>
-          </div>
+        <PageHeader title="إدارة الورديات" subtitle="إدارة الورديات والحركات النقدية">
           {isCashier && !hasOpenShift && (
             <Button onClick={() => setShowOpenModal(true)}>
               <Plus className="w-4 h-4 ml-2" />
               فتح وردية جديدة
             </Button>
           )}
-        </div>
+        </PageHeader>
 
         {/* Current Shift Card */}
         {hasOpenShift && currentShift && currentSummary && (
@@ -507,6 +512,15 @@ const Shifts: React.FC = () => {
                 }
               />
             </div>
+
+            {parseFloat(openFormData.openingBalance) > 0 && (
+              <AccountPicker
+                type="CASH"
+                value={openFormData.accountId}
+                onChange={(id) => setOpenFormData({ ...openFormData, accountId: id })}
+                label="الفكة تُؤخذ من"
+              />
+            )}
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -656,6 +670,13 @@ const Shifts: React.FC = () => {
                 )}
               </div>
 
+              <AccountPicker
+                type="CASH"
+                value={closeFormData.accountId}
+                onChange={(id) => setCloseFormData({ ...closeFormData, accountId: id })}
+                label="النقد يُسلَّم إلى"
+              />
+
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
                   ملاحظات الإغلاق
@@ -739,6 +760,15 @@ const Shifts: React.FC = () => {
                 }
               />
             </div>
+
+            {cashMovementFormData.type === "BANK_DEPOSIT" && (
+              <AccountPicker
+                type="BANK"
+                value={cashMovementFormData.accountId}
+                onChange={(id) => setCashMovementFormData({ ...cashMovementFormData, accountId: id })}
+                label="أُودع في"
+              />
+            )}
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -832,7 +862,7 @@ const Shifts: React.FC = () => {
           </div>
         </Modal>
       </div>
-    </Layout>
+    </>
   );
 };
 

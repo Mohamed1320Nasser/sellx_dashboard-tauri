@@ -5,7 +5,7 @@ import type { ProductInsights } from '../../services/productHistoryService';
 import { formatCurrency } from '../../utils';
 import { formatQty } from '../../utils/quantity';
 import { formatTableDate } from '../../utils/dateUtils';
-import { CARD } from './historyRange';
+import { CARD } from '../ui/historyRange';
 
 type Props = { product: any; insights?: ProductInsights; unit?: string | null };
 

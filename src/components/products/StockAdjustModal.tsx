@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Minus, Plus, ClipboardCheck } from "lucide-react";
 import { Modal } from "../ui";
 import { useCreateStockMovement } from "../../hooks/api/useStockMovements";
+import { useProductStocks, useWarehouses } from "../../hooks/api/useWarehouses";
+import WarehousePicker from "../common/WarehousePicker";
 import { addQty, formatQty, normalizeDigits, parseQty, qtyTimes, subQty } from "../../utils/quantity";
 
 type Mode = "IN" | "OUT" | "COUNT";
@@ -27,7 +29,12 @@ const StockAdjustModal: React.FC<Props> = ({ isOpen, onClose, product }) => {
   const [reason, setReason] = useState("");
   const [note, setNote] = useState("");
   const [tried, setTried] = useState(false);
+  const [warehouseId, setWarehouseId] = useState("");
   const create = useCreateStockMovement();
+  const { multi } = useWarehouses();
+  const stocks = useProductStocks(product.id, isOpen && multi);
+  // with several warehouses the change applies to the chosen one, so that is the stock that matters
+  const stock = multi ? (stocks.data?.list.find(w => w.id === warehouseId)?.quantity ?? 0) : product.stock;
 
   useEffect(() => {
     if (isOpen) {
@@ -47,11 +54,11 @@ const StockAdjustModal: React.FC<Props> = ({ isOpen, onClose, product }) => {
   const pieces = typed === null ? null : pack ? qtyTimes(typed, pack.factor) : typed;
   const after = useMemo(() => {
     if (pieces === null) return null;
-    if (mode === "IN") return addQty(product.stock, pieces);
-    if (mode === "OUT") return subQty(product.stock, pieces);
+    if (mode === "IN") return addQty(stock, pieces);
+    if (mode === "OUT") return subQty(stock, pieces);
     return pieces;
-  }, [mode, pieces, product.stock]);
-  const change = after === null ? null : subQty(after, product.stock);
+  }, [mode, pieces, stock]);
+  const change = after === null ? null : subQty(after, stock);
 
   const qtyError =
     qtyText.trim() === ""
@@ -59,7 +66,7 @@ const StockAdjustModal: React.FC<Props> = ({ isOpen, onClose, product }) => {
       : typed === null || (mode !== "COUNT" && typed <= 0) || typed < 0
         ? product.allowDecimalQty && !pack ? "كمية غير صحيحة (حتى 3 أرقام عشرية)" : "اكتب رقماً صحيحاً"
         : after !== null && after < 0
-          ? `أكبر من المتاح (${formatQty(product.stock, unitWord)})`
+          ? `أكبر من المتاح (${formatQty(stock, unitWord)})`
           : change === 0
             ? "الكمية لم تتغير"
             : null;
@@ -72,7 +79,7 @@ const StockAdjustModal: React.FC<Props> = ({ isOpen, onClose, product }) => {
       .filter(Boolean)
       .join(" - ");
     try {
-      await create.mutateAsync({ productId: product.id, direction: change > 0 ? "IN" : "OUT", quantity: Math.abs(change), reason: text });
+      await create.mutateAsync({ productId: product.id, ...(multi && warehouseId && { warehouseId }), direction: change > 0 ? "IN" : "OUT", quantity: Math.abs(change), reason: text });
       onClose();
     } catch {
       // the hook shows the server's message
@@ -88,9 +95,10 @@ const StockAdjustModal: React.FC<Props> = ({ isOpen, onClose, product }) => {
   return (
     <Modal isOpen={isOpen} onClose={onClose} title={`تعديل كمية: ${product.name}`} size="md">
       <div className="space-y-5">
+        <WarehousePicker value={warehouseId} onChange={setWarehouseId} label="في مخزن" />
         <div className="flex items-center justify-between rounded-lg bg-gray-50 px-4 py-3 text-sm">
-          <span className="text-gray-600">المخزون الحالي</span>
-          <span className="text-lg font-bold text-gray-900">{formatQty(product.stock, unitWord)}</span>
+          <span className="text-gray-600">{multi ? "المخزون الحالي في هذا المخزن" : "المخزون الحالي"}</span>
+          <span className="text-lg font-bold text-gray-900">{formatQty(stock, unitWord)}</span>
         </div>
 
         <div role="radiogroup" aria-label="نوع التعديل" className="grid grid-cols-3 gap-2">
@@ -154,7 +162,7 @@ const StockAdjustModal: React.FC<Props> = ({ isOpen, onClose, product }) => {
             <p className="mt-1 text-sm text-red-600">{qtyError}</p>
           ) : after !== null && change !== 0 ? (
             <p className="mt-1 text-sm text-gray-600">
-              المخزون: {formatQty(product.stock)} ← <span className="font-semibold text-gray-900">{formatQty(after, unitWord)}</span>{" "}
+              المخزون: {formatQty(stock)} ← <span className="font-semibold text-gray-900">{formatQty(after, unitWord)}</span>{" "}
               <span className={change! > 0 ? "text-green-700" : "text-red-600"}>
                 ({change! > 0 ? "+" : ""}
                 {formatQty(change!)})

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useDialog } from "../ui/useDialog";
 import { X, Zap, CheckCircle, Loader2, AlertCircle, Wallet, Users } from 'lucide-react';
 import { Button, Select, Card } from '../ui';
 import { usePaymentPreview, usePaySalary } from '../../hooks/api/useSalaries';
@@ -17,6 +18,7 @@ export const PaySalaryPreviewModal: React.FC<PaySalaryPreviewModalProps> = ({
   salary,
   companyId,
 }) => {
+  const panelRef = useDialog<HTMLDivElement>(isOpen, onClose);
   const currentDate = new Date();
   const [month, setMonth] = useState(String(currentDate.getMonth() + 1));
   const [year, setYear] = useState(String(currentDate.getFullYear()));
@@ -132,8 +134,8 @@ export const PaySalaryPreviewModal: React.FC<PaySalaryPreviewModalProps> = ({
   if (!isOpen || !salary) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">
-      <div className="bg-white rounded-lg shadow-xl w-full max-w-4xl max-h-[90vh] overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={e => e.target === e.currentTarget && onClose()}>
+      <div ref={panelRef} role="dialog" aria-modal="true" tabIndex={-1} className="w-full max-w-4xl max-h-[90vh] overflow-hidden rounded-2xl bg-white shadow-xl outline-none">
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b">
           <div className="flex items-center gap-3">
@@ -260,7 +262,7 @@ export const PaySalaryPreviewModal: React.FC<PaySalaryPreviewModalProps> = ({
               {/* Employee Info */}
               <Card padding="md">
                 <div className="flex items-center gap-3 mb-4">
-                  <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl flex items-center justify-center">
+                  <div className="w-12 h-12 bg-gradient-to-br from-primary-500 to-primary-600 rounded-xl flex items-center justify-center">
                     <Users className="w-6 h-6 text-white" />
                   </div>
                   <div>
@@ -380,7 +382,7 @@ export const PaySalaryPreviewModal: React.FC<PaySalaryPreviewModalProps> = ({
                     onChange={(e) => setNotes(e.target.value)}
                     placeholder="أي ملاحظات حول عملية الدفع..."
                     rows={3}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
                   />
                 </div>
               </div>
@@ -398,7 +400,7 @@ export const PaySalaryPreviewModal: React.FC<PaySalaryPreviewModalProps> = ({
               <Button
                 onClick={handlePreview}
                 disabled={previewMutation.isPending}
-                className="bg-blue-600 hover:bg-blue-700 text-white"
+                className="bg-primary-600 hover:bg-primary-700 text-white"
               >
                 <Zap className="w-4 h-4 ml-2" />
                 {previewMutation.isPending ? 'جاري الحساب...' : 'معاينة'}

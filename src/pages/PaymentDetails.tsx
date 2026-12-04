@@ -3,7 +3,6 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { ArrowDownLeft, ArrowRight, ArrowUpRight, Edit, FileText, Inbox, Printer, Trash2, Wallet } from "lucide-react";
-import { Layout } from "../components/layout";
 import { ConfirmDialog } from "../components/ui";
 import { useSessionAuthStore } from "../stores/sessionAuthStore";
 import { paymentService } from "../services/paymentService";
@@ -11,7 +10,7 @@ import { printReceipt } from "../services/printService";
 import { apiError, methodOf } from "../components/payments/paymentLabels";
 import { formatCurrency } from "../utils/currencyUtils";
 import { formatDateTime, formatTableDate } from "../utils/dateUtils";
-import { HeaderAction, HeaderDivider } from '../components/common/HeaderAction';
+import { HeaderAction, HeaderDivider } from '../components/ui/HeaderAction';
 
 const Row: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
   <div className="flex items-start justify-between gap-4 border-b border-gray-100 py-2.5 last:border-0">
@@ -50,17 +49,17 @@ const PaymentDetails: React.FC = () => {
 
   if (isLoading) {
     return (
-      <Layout>
+      <>
         <div className="mx-auto max-w-3xl animate-pulse space-y-4">
           <div className="h-10 w-1/2 rounded bg-gray-200" />
           <div className="h-48 rounded-2xl bg-gray-200" />
         </div>
-      </Layout>
+      </>
     );
   }
   if (isError || !p) {
     return (
-      <Layout>
+      <>
         <div className="mx-auto max-w-md py-16 text-center">
           <Inbox className="mx-auto mb-3 h-12 w-12 text-gray-300" />
           <h2 className="mb-1 font-semibold text-gray-900">الدفعة غير موجودة</h2>
@@ -69,7 +68,7 @@ const PaymentDetails: React.FC = () => {
             العودة إلى المدفوعات
           </Link>
         </div>
-      </Layout>
+      </>
     );
   }
 
@@ -125,7 +124,7 @@ const PaymentDetails: React.FC = () => {
 
 
   return (
-    <Layout>
+    <>
       <div className="mx-auto w-full max-w-3xl space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-start gap-2">
@@ -133,7 +132,7 @@ const PaymentDetails: React.FC = () => {
               <ArrowRight className="h-5 w-5" />
             </button>
             <div>
-              <h1 className="text-xl font-bold text-gray-900">{out ? "دفعة لمورد" : "دفعة من عميل"}</h1>
+              <h1 className="text-2xl font-bold text-gray-900">{out ? "دفعة لمورد" : "دفعة من عميل"}</h1>
               <p className="text-sm text-gray-500">
                 <bdi dir="ltr">PAY-{shortId}</bdi> · {formatTableDate(p.paymentDate)}
               </p>
@@ -145,7 +144,7 @@ const PaymentDetails: React.FC = () => {
               <>
                 <HeaderDivider />
                 <HeaderAction icon={Edit} label="تعديل" onClick={() => navigate(`/payments/${p.id}/edit`)} tone="primary" />
-                <HeaderAction icon={Trash2} label="حذف الدفعة" onClick={() => setConfirm(true)} tone="danger" iconOnly />
+                {!p.cheque && <HeaderAction icon={Trash2} label="حذف الدفعة" onClick={() => setConfirm(true)} tone="danger" iconOnly />}
               </>
             )}
           </div>
@@ -199,6 +198,21 @@ const PaymentDetails: React.FC = () => {
             <dl>
               <Row label="التاريخ">{formatTableDate(p.paymentDate)}</Row>
               <Row label="سجّلها">{p.user?.fullname || "—"}</Row>
+              {p.account && (
+                <Row label={out ? "خُصمت من" : "دخلت في"}>
+                  <Link to="/treasury" className="text-primary-700 hover:underline">{p.account.name}</Link>
+                </Row>
+              )}
+              {p.cheque && (
+                <Row label="الشيك">
+                  <span className="font-normal">
+                    <bdi dir="ltr">{p.cheque.number}</bdi> · {p.cheque.bankName} · يستحق {formatTableDate(p.cheque.dueDay)} ·{" "}
+                    <Link to="/cheques" className={`font-medium hover:underline ${p.cheque.status === "BOUNCED" ? "text-red-600" : p.cheque.status === "CLEARED" ? "text-emerald-700" : "text-amber-700"}`}>
+                      {p.cheque.status === "PENDING" ? "لم يُصرف" : p.cheque.status === "CLEARED" ? "صُرف" : "مرتد"}
+                    </Link>
+                  </span>
+                </Row>
+              )}
               <Row label="المرجع">{p.reference ? <bdi>{p.reference}</bdi> : <span className="text-gray-400">—</span>}</Row>
               <Row label="ملاحظات">{p.notes ? <span className="whitespace-pre-line font-normal">{p.notes}</span> : <span className="text-gray-400">—</span>}</Row>
               <Row label="آخر تعديل">{formatDateTime(p.updatedAt)}</Row>
@@ -252,7 +266,7 @@ const PaymentDetails: React.FC = () => {
         confirmText="حذف الدفعة"
         isLoading={remove.isPending}
       />
-    </Layout>
+    </>
   );
 };
 

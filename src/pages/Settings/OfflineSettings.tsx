@@ -1,11 +1,10 @@
 import React, { useCallback, useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { CheckCircle2, CloudOff, Database, HardDrive, Laptop, RefreshCw, RotateCcw, ShieldCheck, Trash2, Wifi, WifiOff } from "lucide-react";
-import { Layout } from "../../components/layout";
+import { CheckCircle2, CloudOff, Database, HardDrive, KeyRound, Laptop, Lock, RefreshCw, RotateCcw, ShieldCheck, Trash2, Wifi, WifiOff } from "lucide-react";
 import { apiClient } from "../../services/apiClient";
 import { useSessionAuthStore } from "../../stores/sessionAuthStore";
 import { localStore, storeError, type ActionRow, type BackupInfo } from "../../offline/localStore";
-import { checkConnection, discardAction, reloadPending, forgetThisDevice, listActions, refreshCatalog, registerThisDevice, retryAction, syncNow, useOfflineStore } from "../../offline/runtime";
+import { checkConnection, discardAction, reloadPending, forgetThisDevice, listActions, refreshCatalog, registerThisDevice, restoreKey, retryAction, syncNow, useOfflineStore } from "../../offline/runtime";
 import { formatDateTime } from "../../utils/dateUtils";
 import { isTauri } from "../../services/tauriBridge";
 
@@ -22,7 +21,11 @@ const ISSUE_LABELS: Record<string, string> = {
   DELETED_ITEM: "صنف أو عميل حُذف قبل وصول البيع",
   ROLE_CHANGED: "صلاحية المستخدم تغيرت",
   RECEIPT_NUMBER: "رقم الإيصال المطبوع للعميل يختلف عن المسجل",
-  CLIENT_LINKED: "عميل جديد رُبط بعميل موجود بنفس الاسم",
+  CLIENT_LINKED: "عميل جديد رُبط بعميل موجود بنفس رقم الهاتف",
+  LATE_SALE: "بيع وصل بعد إغلاق ورديته (راجع عهدة الوردية)",
+  SHIFT_OVERLAP: "وردية فُتحت على جهاز والموظف له وردية مفتوحة على جهاز آخر",
+  CLOCK: "ساعة الجهاز كانت متقدمة، سُجل وقت السيرفر",
+  SYNC_ERROR: "عملية تعذر على السيرفر تسجيلها (تُعاد المحاولة)",
 };
 const KIND_LABELS: Record<string, string> = {
   "sale.create": "بيع",
@@ -111,7 +114,7 @@ const OfflineSettings: React.FC = () => {
   }, [canUseServer, companyId, isManager]);
 
   const loadLocal = useCallback(async () => {
-    if (!localStore) return;
+    if (!localStore || useOfflineStore.getState().locked) return;
     const [rejected, waiting] = await Promise.all([listActions("rejected", 100), listActions("pending", 100)]);
     setQueue([...rejected, ...waiting]);
     if (isTauri) setBackups(await localStore.backupList().catch(() => []));
@@ -159,7 +162,7 @@ const OfflineSettings: React.FC = () => {
   const pendingLocal = s.counts.pending;
 
   return (
-    <Layout>
+    <>
       <div className="w-full max-w-5xl space-y-6">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">البيع بدون إنترنت</h1>
@@ -174,8 +177,37 @@ const OfflineSettings: React.FC = () => {
           </div>
         )}
 
+        {/* ------------------------------------------------ this PC: data encrypted, key missing */}
+        {s.available && s.locked && (
+          <div className={`${card} border-red-200`}>
+            <div className="flex items-start gap-3">
+              <div className="rounded-xl bg-red-50 p-2.5 text-red-600">
+                <Lock className="h-6 w-6" />
+              </div>
+              <div className="flex-1">
+                <h2 className="font-semibold text-gray-900">بيانات هذا الجهاز مقفلة</h2>
+                <p className="mt-1 text-sm leading-6 text-gray-600">
+                  بيانات البيع بدون إنترنت على هذا الجهاز مشفرة، ومفتاحها غير موجود في ويندوز (أُعيد تثبيت النظام أو تغيّر مستخدم ويندوز).
+                  البيانات سليمة: استرجع المفتاح من السحابة وستعود كما كانت، بما فيها أي مبيعات لم تُرسل بعد.
+                </p>
+                <div className="mt-4">
+                  {!isManager ? (
+                    <p className="text-sm text-gray-600">الاسترجاع يحتاج دخول المدير أو المالك على هذه الصفحة وهو متصل.</p>
+                  ) : !canUseServer ? (
+                    <p className="text-sm text-gray-600">الاسترجاع يحتاج اتصالاً بالإنترنت.</p>
+                  ) : (
+                    <button type="button" className={primary} disabled={busy === "key"} onClick={() => run("key", () => restoreKey(companyId))}>
+                      <KeyRound className="h-4 w-4" /> {busy === "key" ? "جاري الاسترجاع..." : "استرجاع المفتاح من السحابة"}
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* ------------------------------------------------ this PC */}
-        {s.available && (
+        {s.available && !s.locked && (
           <div className={card}>
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="flex items-center gap-3">
@@ -225,6 +257,12 @@ const OfflineSettings: React.FC = () => {
                 </div>
               </dl>
             ) : null}
+
+            {s.encrypted && (s.status === "ready" || s.status === "revoked") && (
+              <p className="mt-4 flex items-center gap-1.5 text-xs text-gray-500">
+                <ShieldCheck className="h-4 w-4 text-primary-600" /> البيانات على هذا الجهاز مشفرة، ونسختها الاحتياطية وسجل العمليات أيضاً
+              </p>
+            )}
 
             {s.status === "revoked" && (
               <p className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">
@@ -287,7 +325,14 @@ const OfflineSettings: React.FC = () => {
                       <button type="button" className={secondary} onClick={() => run("retry", () => retryAction(a.id), "ستُرسل مرة أخرى")}>
                         <RotateCcw className="h-4 w-4" /> إعادة المحاولة
                       </button>
-                      {isManager && <ConfirmButton label="حذف" confirm="تأكيد الحذف" onConfirm={() => run("discard", () => discardAction(a.id), "تم حذف العملية من هذا الجهاز")} icon={<Trash2 className="h-4 w-4" />} />}
+                      {isManager && (
+                        <ConfirmButton
+                          label="حذف"
+                          confirm={a.kind === "sale.create" ? "البيع لن يُسجل أبداً: تأكيد" : "تأكيد الحذف"}
+                          onConfirm={() => run("discard", () => discardAction(a.id), "تم حذف العملية من هذا الجهاز")}
+                          icon={<Trash2 className="h-4 w-4" />}
+                        />
+                      )}
                     </div>
                   )}
                 </div>
@@ -320,12 +365,13 @@ const OfflineSettings: React.FC = () => {
           <div className={card}>
             <h2 className="font-semibold text-gray-900">الأجهزة المسجلة</h2>
             <div className="mt-3 overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="rtable w-full text-sm">
                 <thead className="text-right text-gray-500">
                   <tr>
                     <th className="py-2 font-medium">الجهاز</th>
                     <th className="py-2 font-medium">حرف الإيصالات</th>
                     <th className="py-2 font-medium">آخر اتصال</th>
+                    <th className="py-2 font-medium">مفتاح التشفير</th>
                     <th className="py-2 font-medium">ملاحظات مفتوحة</th>
                     <th />
                   </tr>
@@ -338,6 +384,7 @@ const OfflineSettings: React.FC = () => {
                       </td>
                       <td className="py-2.5" dir="ltr">{d.code}</td>
                       <td className="py-2.5">{d.revokedAt ? "أُلغي تسجيله" : d.lastSeenAt ? formatDateTime(d.lastSeenAt) : "—"}</td>
+                      <td className="py-2.5">{d.revokedAt ? "—" : d.keySaved ? <span className="text-primary-700">محفوظ في السحابة</span> : <span className="text-gray-500">لم يُحفظ بعد</span>}</td>
                       <td className="py-2.5">{d.openIssues ?? 0}</td>
                       <td className="py-2.5 text-left">
                         {!d.revokedAt && (
@@ -461,7 +508,7 @@ const OfflineSettings: React.FC = () => {
           </div>
         )}
       </div>
-    </Layout>
+    </>
   );
 };
 

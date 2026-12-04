@@ -22,8 +22,6 @@ export async function updateApiConfig(
 
 // Load API configuration
 export async function loadApiConfig() {
-  console.log("[CONFIG] Loading API config...");
-  console.log("[CONFIG] Final API config:", currentApiConfig);
 }
 
 // Test API connection
@@ -62,7 +60,6 @@ export async function setBaseURL(url: string) {
 
 // Reset API configuration to defaults
 export async function resetApiConfig() {
-  console.log("[CONFIG] Resetting API config to defaults...");
   currentApiConfig = { ...DEFAULT_API_CONFIG };
 }
 

@@ -47,7 +47,7 @@ export const TestTab: React.FC = () => {
       {/* Header Info */}
       <Card className="p-6 bg-gradient-to-br from-blue-50 to-purple-50 border-blue-200">
         <div className="flex items-start gap-3">
-          <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-purple-600 rounded-lg flex items-center justify-center">
+          <div className="w-12 h-12 bg-gradient-to-br from-primary-500 to-primary-700 rounded-lg flex items-center justify-center">
             <TestTube className="w-6 h-6 text-white" />
           </div>
           <div>
@@ -95,7 +95,7 @@ export const TestTab: React.FC = () => {
       <Card className="p-6 hover:shadow-lg transition-shadow">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-4">
-            <div className="w-14 h-14 bg-gradient-to-br from-purple-500 to-purple-600 rounded-xl flex items-center justify-center">
+            <div className="w-14 h-14 bg-gradient-to-br from-primary-500 to-primary-700 rounded-xl flex items-center justify-center">
               <Tag className="w-7 h-7 text-white" />
             </div>
             <div>
@@ -120,7 +120,7 @@ export const TestTab: React.FC = () => {
           <Button
             onClick={handleTestBarcode}
             disabled={isTesting === 'barcode'}
-            className="bg-purple-600 hover:bg-purple-700 text-white px-6 py-3 flex items-center gap-2"
+            className="bg-primary-600 hover:bg-primary-700 text-white px-6 py-3 flex items-center gap-2"
           >
             <Tag className="w-5 h-5" />
             {isTesting === 'barcode' ? 'جاري الطباعة...' : 'طباعة باركود'}

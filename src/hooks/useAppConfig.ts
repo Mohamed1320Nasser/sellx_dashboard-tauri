@@ -56,7 +56,7 @@ export function useAppConfig() {
           setConfig(result.data);
         }
       } else {
-        setError("Configuration loading not available in web mode");
+        setError("web");
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unknown error");

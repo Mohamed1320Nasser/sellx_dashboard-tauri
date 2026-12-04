@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, Search, User, X } from "lucide-react";
+import { Check, ChevronDown, Search, User, UserPlus, X } from "lucide-react";
 import { useClients } from "../../hooks/api/useClients";
 
 export interface PickedClient {
@@ -13,13 +13,15 @@ interface Props {
   companyId: number;
   value: PickedClient | null;
   onChange: (client: PickedClient | null) => void;
+  /** typed a customer that doesn't exist: offer to add them with what was typed (name or phone) */
+  onCreateNew?: (typed: string) => void;
 }
 
 /**
  * Customer field you can type in: searches the server by name or phone,
  * so every customer can be found (not only the first page).
  */
-const ClientPicker: React.FC<Props> = ({ companyId, value, onChange }) => {
+const ClientPicker: React.FC<Props> = ({ companyId, value, onChange, onCreateNew }) => {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
@@ -53,6 +55,17 @@ const ClientPicker: React.FC<Props> = ({ companyId, value, onChange }) => {
 
   useEffect(() => setActive(0), [search, open]);
 
+  const typed = query.trim();
+  // only once the search for exactly this text came back, so a fast typist doesn't add someone who exists
+  const canCreate = !!onCreateNew && typed.length >= 2 && search === typed && !isFetching;
+  const createIndex = results.length; // the "add" row comes after the matches
+  const create = () => {
+    if (!canCreate) return;
+    onCreateNew!(typed);
+    setOpen(false);
+    setQuery("");
+  };
+
   const pick = (c: PickedClient) => {
     onChange(c);
     setOpen(false);
@@ -63,7 +76,7 @@ const ClientPicker: React.FC<Props> = ({ companyId, value, onChange }) => {
     if (e.key === "ArrowDown") {
       e.preventDefault();
       setOpen(true);
-      setActive((a) => Math.min(a + 1, Math.max(results.length - 1, 0)));
+      setActive((a) => Math.min(a + 1, Math.max(results.length - (canCreate ? 0 : 1), 0)));
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       setActive((a) => Math.max(a - 1, 0));
@@ -71,6 +84,7 @@ const ClientPicker: React.FC<Props> = ({ companyId, value, onChange }) => {
       // never submit the sale from the customer box
       e.preventDefault();
       if (open && results[active]) pick(results[active]);
+      else if (open && canCreate && active === createIndex) create();
     } else if (e.key === "Escape" && open) {
       e.stopPropagation();
       setOpen(false);
@@ -140,10 +154,26 @@ const ClientPicker: React.FC<Props> = ({ companyId, value, onChange }) => {
               {value?.id === c.id && <Check className="h-4 w-4 text-primary-600" />}
             </button>
           ))}
-          {results.length === 0 && (
+          {results.length === 0 && !canCreate && (
             <div className="px-3 py-2 text-sm text-gray-500">
-              {isFetching ? "جاري البحث..." : "لا يوجد عميل بهذا الاسم أو الرقم"}
+              {isFetching || (typed && search !== typed) ? "جاري البحث..." : "لا يوجد عميل بهذا الاسم أو الرقم"}
             </div>
+          )}
+          {canCreate && (
+            <button
+              type="button"
+              onMouseEnter={() => setActive(createIndex)}
+              onClick={create}
+              className={`flex w-full items-center gap-2 border-t border-gray-100 px-3 py-2 text-right text-sm text-primary-700 ${
+                active === createIndex ? "bg-primary-50" : ""
+              }`}
+            >
+              <UserPlus className="h-4 w-4" />
+              <span>
+                إضافة <b>«{typed}»</b> كعميل جديد
+                {results.length === 0 && <span className="mr-1 text-xs text-gray-500">(لا يوجد بهذا {/^[\d\s+٠-٩-]+$/.test(typed) ? "الرقم" : "الاسم"})</span>}
+              </span>
+            </button>
           )}
         </div>
       )}

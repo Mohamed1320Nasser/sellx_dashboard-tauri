@@ -1,10 +1,17 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Menu, Bell, User, LogOut, ChevronDown, Home, ChevronLeft, Settings, Shield, Mail, Phone } from 'lucide-react';
+import { Menu, Bell, User, LogOut, ChevronDown, Home, ChevronLeft, Settings, Shield, Mail, Phone, Search } from 'lucide-react';
+import { openCommandPalette } from '../common/CommandPalette';
+import HeaderCalculator from './HeaderCalculator';
+import { SEARCH_SHORTCUT } from '../../utils/shortcuts';
+import { useAlerts } from '../../hooks/api/useAlerts';
+import { usePermissionStore } from '../../stores/permissionStore';
 import { useSessionAuthStore } from '../../stores/sessionAuthStore';
 import { useUIStore } from '../../stores/uiStore';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { pageTitle as pageTitle_ } from '../../config/pages';
 
-const Header: React.FC = () => {
+/** compact: the POS, where every pixel of height goes to the work area */
+const Header: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
     const { logout, getCurrentUser } = useSessionAuthStore();
     const currentUser = getCurrentUser();
     const role = currentUser?.role;
@@ -13,6 +20,10 @@ const Header: React.FC = () => {
     const location = useLocation();
     const navigate = useNavigate();
     const userMenuRef = useRef<HTMLDivElement>(null);
+    const canSeeAlerts = usePermissionStore((s) => s.hasPermission('canViewAnalytics'));
+    const canManageSettings = usePermissionStore((s) => s.hasPermission('canManageUserRoles'));
+    const { data: alerts } = useAlerts();
+    const alertCount = alerts ? alerts.counts.lowStock + alerts.counts.overdueSales + alerts.counts.duplicateProducts + alerts.counts.duplicatePhones : 0;
 
     // Close user menu when clicking outside
     useEffect(() => {
@@ -39,42 +50,9 @@ const Header: React.FC = () => {
     const getPageContent = () => {
         const path = location.pathname;
         
-        // Page titles mapping
-        const pageTitles: { [key: string]: string } = {
-            '/analytics': 'التحليلات',
-            '/settings/audit-log': 'سجل العمليات',
-            '/settings/offline': 'البيع بدون إنترنت',
-            '/settings/versions': 'سجل الإصدارات',
-            '/users': 'إدارة المستخدمين',
-            '/user-management': 'إدارة المستخدمين',
-            '/company': 'إدارة الشركة',
-            '/company-management': 'إدارة الشركة',
-            '/products': 'المنتجات',
-            '/categories': 'الفئات',
-            '/clients': 'العملاء',
-            '/suppliers': 'الموردين',
-            '/sales': 'المبيعات',
-            '/purchases': 'المشتريات',
-            '/quotes': 'عروض الأسعار',
-            '/returns': 'المرتجعات',
-            '/payments': 'المدفوعات',
-            '/stock-movements': 'حركة المخزون',
-            '/stocktakes': 'جرد المخزون',
-            '/price-lists': 'قوائم الأسعار',
-            '/reports': 'كل التقارير',
-            '/reports/end-of-day': 'تقرير نهاية اليوم',
-            '/reports/receivables-aging': 'أعمار ديون العملاء',
-            '/reports/payables-aging': 'أعمار مستحقات الموردين',
-            '/reports/sales-by-cashier': 'المبيعات حسب الكاشير',
-            '/reports/stock-valuation': 'قيمة المخزون',
-            '/reports/slow-moving': 'الأصناف الراكدة',
-            '/reports/reorder': 'تقرير إعادة الطلب',
-            '/financial-reports': 'التقارير المالية',
-        };
-        
-        // Detail pages (/stocktakes/123) take the title of their section
-        const pageTitle = pageTitles[path] || pageTitles['/' + path.split('/')[1]] || 'الصفحة';
-        
+        // one name per page, from config/pages (an unknown address shows only «الرئيسية»)
+        const pageTitle = pageTitle_(path);
+
         return {
             title: pageTitle,
             showBreadcrumb: path !== '/'
@@ -84,10 +62,10 @@ const Header: React.FC = () => {
     const pageContent = getPageContent();
 
     return (
-        <header className="pl-6 pr-3 sm:pl-8 sm:pr-4 lg:pl-12 lg:pr-6 py-4 bg-white border-b border-gray-200 shadow-sm w-full">
-            <div className="flex items-center justify-between w-full">
-                {/* Right side - Sidebar toggle (follows RTL) */}
-                <div className="flex items-center space-x-4 space-x-reverse">
+        <header className={`px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 sm:pl-8 sm:pr-4 lg:pl-12 lg:pr-6 ${compact ? "sm:py-1.5" : "sm:py-4"} bg-white border-b border-gray-200 shadow-sm w-full`}>
+            <div className="flex items-center justify-between gap-2 w-full">
+                {/* Right side - Sidebar toggle (follows RTL); gives way first on narrow screens */}
+                <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-4">
                     {/* Sidebar toggle */}
                     <button
                         onClick={toggleSidebar}
@@ -99,38 +77,74 @@ const Header: React.FC = () => {
                     
                     {/* Breadcrumb for non-dashboard pages */}
                     {pageContent.showBreadcrumb && (
-                        <div className="flex items-center space-x-2 space-x-reverse text-sm text-gray-500">
+                        <div className="flex min-w-0 items-center gap-1.5 text-sm text-gray-500 sm:gap-2">
                             <button
                                 onClick={() => navigate('/')}
-                                className="flex items-center space-x-1 space-x-reverse hover:text-gray-700 transition-colors"
+                                className="flex flex-shrink-0 items-center gap-1 hover:text-gray-700 transition-colors"
                             >
                                 <Home className="w-4 h-4" />
                                 <span className="hidden sm:inline">الرئيسية</span>
                             </button>
-                            <ChevronLeft className="w-4 h-4" />
-                            <span className="text-gray-700 font-medium">{pageContent.title}</span>
+                            {pageContent.title && (
+                                <>
+                                    <ChevronLeft className="w-4 h-4 flex-shrink-0" />
+                                    <span className="min-w-0 truncate whitespace-nowrap font-medium text-gray-700">{pageContent.title}</span>
+                                </>
+                            )}
                         </div>
                     )}
                 </div>
 
                 {/* Left side - Profile and actions (follows RTL) */}
-                <div className="flex items-center space-x-3 space-x-reverse flex-shrink-0">
-                    {/* Notifications */}
-                    <button className="relative p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg flex-shrink-0 transition-colors">
-                        <Bell className="w-5 h-5" />
-                        {/* Notification badge */}
-                        <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full"></span>
+                <div className="flex flex-shrink-0 items-center gap-0.5 sm:gap-2">
+                    {/* Search everything (Ctrl+K): looks like a search field, opens the palette */}
+                    <button
+                        type="button"
+                        onClick={openCommandPalette}
+                        className="group hidden h-10 w-64 items-center gap-2.5 rounded-xl border border-gray-200 bg-gray-50/80 pl-2 pr-3 text-sm text-gray-400 shadow-inner shadow-gray-100 transition-all hover:border-primary-300 hover:bg-white hover:shadow-sm focus-visible:border-primary-400 focus-visible:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-200 md:flex lg:w-80"
+                        title="ابحث عن صفحة أو منتج أو عميل أو فاتورة"
+                    >
+                        <Search className="h-4 w-4 flex-shrink-0 text-gray-400 transition-colors group-hover:text-primary-600" />
+                        <span className="min-w-0 flex-1 truncate text-right">ابحث عن منتج، عميل، فاتورة…</span>
+                        <kbd className="flex-shrink-0 rounded-md border border-gray-200 bg-white px-1.5 py-0.5 font-mono text-[11px] font-medium text-gray-500 shadow-sm" dir="ltr">{SEARCH_SHORTCUT}</kbd>
                     </button>
+                    <button type="button" onClick={openCommandPalette} className="md:hidden p-2 text-gray-500 hover:bg-gray-100 rounded-lg" aria-label="بحث عام">
+                        <Search className="w-5 h-5" />
+                    </button>
+
+                    <HeaderCalculator />
+
+                    {/* Smart alerts */}
+                    {canSeeAlerts && (
+                        <button
+                            type="button"
+                            onClick={() => navigate('/alerts')}
+                            className="relative p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg flex-shrink-0 transition-colors"
+                            title={alertCount ? `${alertCount} تنبيه` : 'لا توجد تنبيهات'}
+                            aria-label="التنبيهات الذكية"
+                        >
+                            <Bell className="w-5 h-5" />
+                            {alertCount > 0 && (
+                                <span className="absolute -top-0.5 -right-0.5 min-w-[18px] rounded-full bg-red-500 px-1 text-center text-[10px] font-bold leading-[18px] text-white">
+                                    {alertCount > 99 ? '99+' : alertCount}
+                                </span>
+                            )}
+                        </button>
+                    )}
 
                     {/* Profile Section */}
                     <div className="relative" ref={userMenuRef}>
                         <button
+                            type="button"
                             onClick={() => setShowUserMenu(!showUserMenu)}
-                            className="flex items-center space-x-3 space-x-reverse p-2 rounded-lg hover:bg-gray-50 transition-colors"
+                            aria-haspopup="menu"
+                            aria-expanded={showUserMenu}
+                            aria-label="قائمة الحساب"
+                            className="flex items-center gap-3 rounded-lg p-1 hover:bg-gray-50 transition-colors sm:p-2"
                         >
                             {/* Profile Avatar */}
                             <div className="relative">
-                                <div className="w-10 h-10 bg-gradient-to-br from-primary-500 to-primary-600 rounded-full flex items-center justify-center shadow-sm">
+                                <div className="h-9 w-9 sm:h-10 sm:w-10 bg-gradient-to-br from-primary-500 to-primary-600 rounded-full flex items-center justify-center shadow-sm">
                                     <User className="w-5 h-5 text-white" />
                                 </div>
                                 {/* Online status indicator */}
@@ -143,18 +157,18 @@ const Header: React.FC = () => {
                                     {currentUser?.fullname || currentUser?.name || currentUser?.email?.split('@')[0] || 'المستخدم'}
                                 </p>
                                 <p className="text-xs text-gray-500 truncate max-w-32">
-                                    {currentUser?.company?.name || 'شركة تجريبية'}
+                                    {currentUser?.company?.name || ''}
                                 </p>
                             </div>
                             
-                            <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform ${showUserMenu ? 'rotate-180' : ''}`} />
+                            <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform max-sm:hidden ${showUserMenu ? 'rotate-180' : ''}`} />
                         </button>
 
                         {/* Enhanced Profile Menu */}
                         {showUserMenu && (
-                            <div className="absolute top-full left-0 mt-2 w-80 bg-white border border-gray-200 rounded-xl shadow-xl z-50 overflow-hidden">
+                            <div className="absolute top-full left-0 mt-2 w-80 max-w-[calc(100vw-1.5rem)] bg-white border border-gray-200 rounded-xl shadow-xl z-50 overflow-hidden">
                                 {/* Profile Header */}
-                                <div className="px-6 py-4 bg-gradient-to-r from-primary-50 to-blue-50 border-b border-gray-100">
+                                <div className="px-6 py-4 bg-primary-50 border-b border-gray-100">
                                     <div className="flex items-center space-x-3 space-x-reverse">
                                         <div className="w-12 h-12 bg-gradient-to-br from-primary-500 to-primary-600 rounded-full flex items-center justify-center shadow-sm">
                                             <User className="w-6 h-6 text-white" />
@@ -164,7 +178,7 @@ const Header: React.FC = () => {
                                                 {currentUser?.fullname || currentUser?.name || currentUser?.email?.split('@')[0] || 'المستخدم'}
                                             </h3>
                                             <p className="text-xs text-gray-600 truncate">
-                                                {currentUser?.company?.name || 'شركة تجريبية'}
+                                                {currentUser?.company?.name || ''}
                                             </p>
                                         </div>
                                     </div>
@@ -173,10 +187,12 @@ const Header: React.FC = () => {
                                 {/* Profile Details */}
                                 <div className="px-6 py-3 bg-gray-50 border-b border-gray-100">
                                     <div className="space-y-2">
-                                        <div className="flex items-center space-x-2 space-x-reverse text-xs text-gray-600">
-                                            <Mail className="w-3 h-3" />
-                                            <span className="truncate">{currentUser?.email || 'user@example.com'}</span>
-                                        </div>
+                                        {currentUser?.email && (
+                                            <div className="flex items-center space-x-2 space-x-reverse text-xs text-gray-600">
+                                                <Mail className="w-3 h-3" />
+                                                <span className="truncate">{currentUser.email}</span>
+                                            </div>
+                                        )}
                                         {currentUser?.phone && (
                                             <div className="flex items-center space-x-2 space-x-reverse text-xs text-gray-600">
                                                 <Phone className="w-3 h-3" />
@@ -192,27 +208,23 @@ const Header: React.FC = () => {
 
                                 {/* Menu Actions */}
                                 <div className="py-2">
-                                    <button
-                                        onClick={() => {
-                                            setShowUserMenu(false);
-                                            // Handle profile navigation
-                                        }}
-                                        className="flex items-center w-full px-6 py-3 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
-                                    >
-                                        <User className="w-4 h-4 ml-3" />
-                                        الملف الشخصي
-                                    </button>
-                                    <button
-                                        onClick={() => {
-                                            setShowUserMenu(false);
-                                            // Handle settings navigation
-                                        }}
-                                        className="flex items-center w-full px-6 py-3 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
-                                    >
-                                        <Settings className="w-4 h-4 ml-3" />
-                                        الإعدادات
-                                    </button>
-                                    <div className="border-t border-gray-100 my-1"></div>
+                                    {canManageSettings && (
+                                        <>
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setShowUserMenu(false);
+                                                    navigate('/settings/company');
+                                                }}
+                                                className="flex items-center w-full px-6 py-3 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                                            >
+                                                <Settings className="w-4 h-4 ml-3" />
+                                                إعدادات الشركة
+                                            </button>
+                                            <div className="border-t border-gray-100 my-1"></div>
+                                        </>
+                                    )}
+
                                     <button
                                         onClick={() => {
                                             setShowUserMenu(false);

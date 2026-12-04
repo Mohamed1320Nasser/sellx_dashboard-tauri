@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useMemo } from "react";
+import { PageHeader } from '../components/ui';
 import {
   Plus,
   Trash2,
@@ -13,8 +14,8 @@ import {
   Wallet,
   AlertCircle,
 } from "lucide-react";
-import { Layout } from "../components/layout";
-import { Button, Card, Modal, CountUpNumber, DataTable, Badge } from "../components/ui";
+import ConfirmDialog from "../components/ui/ConfirmDialog";
+import { Button, Card, Modal, DataTable, Badge } from "../components/ui";
 import type { Column, TableFilter } from "../components/ui/DataTable";
 import { AbsenceForm, AbsenceApprovalForm } from "../components/forms";
 import { useSessionAuthStore } from "../stores/sessionAuthStore";
@@ -28,6 +29,7 @@ import {
 } from "../hooks/api/useAbsences";
 import { useCompanyUsers } from "../hooks/api/useUsers";
 import type { Absence, AbsenceType, AbsenceStatus, CreateAbsenceRequest, ApproveAbsenceRequest, LeaveCategory } from "../types";
+import { Tile } from "../components/ui/DataParts";
 
 const Absences: React.FC = () => {
   const { company, user } = useSessionAuthStore();
@@ -58,6 +60,7 @@ const Absences: React.FC = () => {
   const createMutation = useCreateAbsence();
   const approveMutation = useApproveAbsence();
   const deleteMutation = useDeleteAbsence();
+  const [toDelete, setToDelete] = useState<Absence | null>(null);
 
   // Table columns
   const columns: Column<Absence>[] = [
@@ -66,7 +69,7 @@ const Absences: React.FC = () => {
       label: "الموظف",
       render: (absence: Absence) => (
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-gradient-to-br from-purple-500 to-purple-600 rounded-full flex items-center justify-center text-white font-semibold shadow-lg shadow-purple-500/30">
+          <div className="w-10 h-10 bg-gradient-to-br from-primary-500 to-primary-700 rounded-full flex items-center justify-center text-white font-semibold shadow-lg shadow-primary-500/30">
             {(absence.user?.fullname || "U")[0].toUpperCase()}
           </div>
           <div>
@@ -142,6 +145,7 @@ const Absences: React.FC = () => {
     },
     {
       key: "leaveCategory",
+      mobile: "hide",
       label: "التأثير على الراتب",
       render: (absence: Absence) => {
         const isPaid = absence.leaveCategory === "PAID_LEAVE";
@@ -242,85 +246,26 @@ const Absences: React.FC = () => {
   ], [leaveCategoryFilterOptions, typeFilterOptions, leaveCategoryFilter, typeFilter, handleLeaveCategoryFilter, handleTypeFilter]);
 
   return (
-    <Layout>
+    <>
       <div className="space-y-6">
         {/* Page Header */}
-        <div className="flex justify-between items-center">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">إدارة الغياب</h1>
-            <p className="text-gray-600">إدارة طلبات الغياب والإجازات</p>
-          </div>
+        <PageHeader title="إدارة الغياب" subtitle="إدارة طلبات الغياب والإجازات">
           <Button
             onClick={() => setShowCreateModal(true)}
-            className={isAdmin ? "bg-green-600 hover:bg-green-700" : "bg-blue-600 hover:bg-blue-700"}
+            className={isAdmin ? "bg-green-600 hover:bg-green-700" : "bg-primary-600 hover:bg-primary-700"}
           >
             <Plus className="w-4 h-4 ml-2" />
             {isAdmin ? "إضافة غياب مباشر" : "طلب إجازة جديد"}
           </Button>
-        </div>
+        </PageHeader>
 
         {/* Statistics Cards */}
         {summary && (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {/* Total Absences */}
-            <Card className="p-6">
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 bg-gradient-to-br from-purple-500 to-purple-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-purple-500/30">
-                  <FileText className="w-6 h-6 text-white" />
-                </div>
-                <div>
-                  <p className="text-sm text-gray-600">إجمالي الغياب</p>
-                  <p className="text-2xl font-bold text-gray-900">
-                    <CountUpNumber value={summary.totalAbsences} />
-                  </p>
-                </div>
-              </div>
-            </Card>
-
-            {/* Paid Leave */}
-            <Card className="p-6">
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 bg-gradient-to-br from-green-500 to-green-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-green-500/30">
-                  <Wallet className="w-6 h-6 text-white" />
-                </div>
-                <div>
-                  <p className="text-sm text-gray-600">إجازات مدفوعة</p>
-                  <p className="text-2xl font-bold text-gray-900">
-                    <CountUpNumber value={summary.paidLeaveCount || 0} />
-                  </p>
-                </div>
-              </div>
-            </Card>
-
-            {/* Unpaid Leave */}
-            <Card className="p-6">
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 bg-gradient-to-br from-orange-500 to-orange-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-orange-500/30">
-                  <AlertCircle className="w-6 h-6 text-white" />
-                </div>
-                <div>
-                  <p className="text-sm text-gray-600">غياب غير مدفوع</p>
-                  <p className="text-2xl font-bold text-gray-900">
-                    <CountUpNumber value={summary.unpaidLeaveCount || 0} />
-                  </p>
-                </div>
-              </div>
-            </Card>
-
-            {/* Total Days */}
-            <Card className="p-6">
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-blue-500/30">
-                  <Calendar className="w-6 h-6 text-white" />
-                </div>
-                <div>
-                  <p className="text-sm text-gray-600">إجمالي الأيام</p>
-                  <p className="text-2xl font-bold text-gray-900">
-                    <CountUpNumber value={summary.totalDays || 0} />
-                  </p>
-                </div>
-              </div>
-            </Card>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Tile index={0} icon={FileText} label="إجمالي الغياب" value={summary.totalAbsences} />
+            <Tile index={1} icon={Wallet} tone="good" label="إجازات مدفوعة" value={summary.paidLeaveCount || 0} />
+            <Tile index={2} icon={AlertCircle} tone={(summary.unpaidLeaveCount || 0) > 0 ? "warn" : "default"} label="غياب غير مدفوع" value={summary.unpaidLeaveCount || 0} />
+            <Tile index={3} icon={Calendar} label="إجمالي الأيام" value={summary.totalDays || 0} />
           </div>
         )}
 
@@ -356,14 +301,7 @@ const Absences: React.FC = () => {
             {
               icon: Trash2,
               label: "حذف الطلب",
-              onClick: (absence) => {
-                if (confirm("هل أنت متأكد من حذف هذا الطلب؟")) {
-                  deleteMutation.mutate({
-                    id: absence.id,
-                    companyId: company?.companyId || 0
-                  });
-                }
-              },
+              onClick: (absence) => setToDelete(absence),
               variant: "danger",
             },
           ]}
@@ -437,7 +375,7 @@ const Absences: React.FC = () => {
             {/* Employee Info Card */}
             <Card padding="md">
               <div className="flex items-center gap-4">
-                <div className="w-16 h-16 bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl flex items-center justify-center">
+                <div className="w-16 h-16 bg-gradient-to-br from-primary-500 to-primary-600 rounded-xl flex items-center justify-center">
                   <span className="text-2xl font-bold text-white">
                     {(selectedAbsence.user?.fullname || "؟").charAt(0)}
                   </span>
@@ -599,7 +537,19 @@ const Absences: React.FC = () => {
           </div>
         )}
       </Modal>
-    </Layout>
+      <ConfirmDialog
+        isOpen={!!toDelete}
+        onClose={() => setToDelete(null)}
+        onConfirm={() =>
+          toDelete &&
+          deleteMutation.mutate({ id: toDelete.id, companyId: company?.companyId || 0 }, { onSettled: () => setToDelete(null) })
+        }
+        title="حذف طلب الغياب"
+        message="هل تريد حذف هذا الطلب؟ لا يمكن التراجع."
+        confirmText="حذف"
+        isLoading={deleteMutation.isPending}
+      />
+    </>
   );
 };
 

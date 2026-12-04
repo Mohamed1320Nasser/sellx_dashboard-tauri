@@ -2,6 +2,7 @@ import React from 'react';
 import { useStockMovementSummary, useLowStockProducts } from '../../hooks/api/useStockMovements';
 import { useSessionAuthStore } from '../../stores/sessionAuthStore';
 import { StockMovementType } from '../../types/business';
+import { movementType } from '../../constants/stockMovementTypes';
 import { formatDate } from '../../utils/dateUtils';
 import { 
   TrendingUp, 
@@ -11,7 +12,6 @@ import {
   BarChart3,
   PieChart,
   Activity,
-  RotateCcw
 } from 'lucide-react';
 import Card from '../ui/Card';
 import StatisticsCard from '../ui/StatisticsCard';
@@ -32,38 +32,11 @@ const StockMovementAnalytics: React.FC<StockMovementAnalyticsProps> = () => {
   const { data: lowStockData, isLoading: lowStockLoading, error: lowStockError } = useLowStockProducts();
 
 
-  const getMovementTypeLabel = (type: StockMovementType) => {
-    const labels = {
-      [StockMovementType.PURCHASE]: 'شراء',
-      [StockMovementType.SALE]: 'بيع',
-      [StockMovementType.ADJUSTMENT]: 'تعديل',
-      [StockMovementType.RETURN]: 'إرجاع',
-      [StockMovementType.STOCKTAKE]: 'جرد',
-    };
-    return labels[type];
-  };
+  const getMovementTypeLabel = (type: StockMovementType) => movementType(type).label;
 
-  const getMovementTypeColor = (type: StockMovementType) => {
-    const colors = {
-      [StockMovementType.PURCHASE]: 'bg-green-500',
-      [StockMovementType.SALE]: 'bg-red-500',
-      [StockMovementType.ADJUSTMENT]: 'bg-blue-500',
-      [StockMovementType.RETURN]: 'bg-orange-500',
-      [StockMovementType.STOCKTAKE]: 'bg-indigo-500',
-    };
-    return colors[type];
-  };
+  const getMovementTypeColor = (type: StockMovementType) => movementType(type).dot;
 
-  const getMovementTypeIcon = (type: StockMovementType) => {
-    const icons = {
-      [StockMovementType.PURCHASE]: TrendingUp,
-      [StockMovementType.SALE]: TrendingDown,
-      [StockMovementType.ADJUSTMENT]: Package,
-      [StockMovementType.RETURN]: RotateCcw,
-      [StockMovementType.STOCKTAKE]: Package,
-    };
-    return icons[type];
-  };
+  const getMovementTypeIcon = (type: StockMovementType) => movementType(type).icon;
 
   // Check if user is authenticated
   if (!company?.companyId) {

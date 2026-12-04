@@ -4,7 +4,6 @@ import {
   AlertTriangle, ArrowLeft, Check, Download, Loader2, Package, Printer, RotateCcw, User, Wallet, XCircle,
 } from "lucide-react";
 import toast from "react-hot-toast";
-import { Layout } from "../components/layout";
 import { Badge, Button, Card } from "../components/ui";
 import { formatCurrency } from "../utils/currencyUtils";
 import { formatTableDate } from "../utils/dateUtils";
@@ -13,11 +12,11 @@ import { useCurrentShift } from "../hooks/api/useShifts";
 import { useSessionAuthStore } from "../stores/sessionAuthStore";
 import { ReturnStatus } from "../types";
 import { formatQty, unitOf } from "../utils/quantity";
-import { METHOD, methodOf } from "../components/payments/paymentLabels";
+import { METHOD, DRAWER_METHODS, methodOf } from "../components/payments/paymentLabels";
 import type { PaymentMethodCode } from "../services/paymentService";
 import { RETURN_STATUS, conditionLabel, defaultRefundMethod, isUnsellable } from "../components/returns/returnLabels";
 import { downloadReturnPdf, printReturnA4 } from "../components/returns/returnDoc";
-import { HeaderAction } from '../components/common/HeaderAction';
+import { HeaderAction } from '../components/ui/HeaderAction';
 
 const Field: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
   <div>
@@ -45,21 +44,21 @@ const ReturnsDetails: React.FC = () => {
 
   if (isLoading) {
     return (
-      <Layout>
+      <>
         <div className="flex h-64 items-center justify-center gap-2 text-gray-500">
           <Loader2 className="h-5 w-5 animate-spin" /> جارٍ التحميل...
         </div>
-      </Layout>
+      </>
     );
   }
   if (error || !ret?.id) {
     return (
-      <Layout>
+      <>
         <div className="flex h-64 flex-col items-center justify-center gap-3 text-center">
           <div className="text-gray-700">لم يتم العثور على المرتجع</div>
           <Button variant="outline" onClick={() => navigate("/returns")}>العودة للمرتجعات</Button>
         </div>
-      </Layout>
+      </>
     );
   }
 
@@ -90,7 +89,7 @@ const ReturnsDetails: React.FC = () => {
   };
 
   return (
-    <Layout>
+    <>
       <div className="w-full space-y-6">
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -132,7 +131,7 @@ const ReturnsDetails: React.FC = () => {
               </p>
               {refund > 0 && (
                 <div className="grid max-w-xl grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label="طريقة رد المبلغ">
-                  {(Object.keys(METHOD) as PaymentMethodCode[]).map((code) => {
+                  {DRAWER_METHODS.map((code) => {
                     const m = METHOD[code];
                     const Icon = m.icon;
                     const on = method === code;
@@ -207,7 +206,7 @@ const ReturnsDetails: React.FC = () => {
                 <span className="whitespace-nowrap text-sm text-gray-500">{ret.items?.length || 0} صنف</span>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[520px] text-sm">
+                <table className="rtable w-full min-w-[520px] text-sm">
                   <thead>
                     <tr className="border-b border-gray-200 text-right text-xs text-gray-500">
                       <th className="py-2 font-medium">الصنف</th>
@@ -300,7 +299,7 @@ const ReturnsDetails: React.FC = () => {
           </div>
         </div>
       </div>
-    </Layout>
+    </>
   );
 };
 

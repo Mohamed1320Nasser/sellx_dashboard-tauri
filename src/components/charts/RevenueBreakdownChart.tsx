@@ -14,19 +14,28 @@ export interface Collections {
 const COLOR: Record<string, string> = { CASH: '#10b981', CARD: '#3b82f6', MOBILE_WALLET: '#8b5cf6', BANK_TRANSFER: '#f59e0b' };
 
 /** Money taken in the period, per payment method (real figures) */
-const RevenueBreakdownChart: React.FC<{ data?: Collections; isLoading?: boolean }> = ({ data, isLoading }) => {
+const RevenueBreakdownChart: React.FC<{ data?: Collections; isLoading?: boolean; periodLabel?: string }> = ({ data, isLoading, periodLabel = 'آخر 30 يوم' }) => {
   const rows = (data?.byMethod || []).map(r => ({ ...r, name: methodOf(r.method).label, color: COLOR[r.method] || '#94a3b8' }));
   const total = data?.total || 0;
   return (
-    <Card padding="lg" shadow="xl">
+    <Card padding="lg" shadow="xl" className="h-full">
       <div className="mb-4">
         <h3 className="text-lg font-semibold text-gray-900">المحصّل حسب طريقة الدفع</h3>
-        <p className="text-sm text-gray-500">آخر 30 يوم · {formatCurrency(total)}</p>
+        <p className="text-sm text-gray-500">{periodLabel} · {formatCurrency(total)}</p>
       </div>
       {isLoading ? (
         <div className="h-[220px] animate-pulse rounded-xl bg-gray-100" />
       ) : total === 0 ? (
         <div className="flex h-[220px] items-center justify-center rounded-xl bg-gray-50 text-sm text-gray-500">لم يُحصّل مال في هذه الفترة</div>
+      ) : rows.length === 1 ? (
+        // one method only: a full ring says nothing a sentence can't
+        <div className="flex flex-col items-center justify-center gap-2 rounded-xl bg-gray-50 py-10 text-center">
+          <span className="flex items-center gap-2 text-sm text-gray-600">
+            <span className="h-3 w-3 rounded-full" style={{ backgroundColor: rows[0].color }} />
+            كل المحصّل {rows[0].name}
+          </span>
+          <span className="text-3xl font-bold text-gray-900 tabular-nums">{formatCurrency(rows[0].amount)}</span>
+        </div>
       ) : (
         <ResponsiveContainer width="100%" height={220}>
           <PieChart>
@@ -42,7 +51,7 @@ const RevenueBreakdownChart: React.FC<{ data?: Collections; isLoading?: boolean 
           </PieChart>
         </ResponsiveContainer>
       )}
-      {rows.length > 0 && (
+      {rows.length > 1 && (
         <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
           {rows.map(r => (
             <div key={r.method} className="flex items-center justify-between rounded-lg bg-gray-50 px-3 py-2">

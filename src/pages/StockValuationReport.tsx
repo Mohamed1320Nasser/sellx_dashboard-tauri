@@ -1,10 +1,11 @@
 import React, { useMemo, useState } from 'react';
+import { PageHeader } from '../components/ui';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, Download, Printer, Search, X } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { Layout } from '../components/layout';
-import { HeaderAction } from '../components/common/HeaderAction';
+import WarehousePicker from '../components/common/WarehousePicker';
+import { HeaderAction } from '../components/ui/HeaderAction';
 import { formatCurrency, formatNumber } from '../utils';
 import { formatQty } from '../utils/quantity';
 import { exportReportToExcel } from '../utils/reportExport';
@@ -14,8 +15,8 @@ import { loadA4Info } from '../components/reports/a4Report';
 import { stockValuationA4Html } from '../components/reports/reportsA4Html';
 import { reportService, type StockValuation } from '../services/reportService';
 import { dayLabel } from '../components/reports/reportDates';
-import { CARD } from '../components/productDetails/historyRange';
-import { Empty, LoadError, Loading, Pager, Th, Tile } from '../components/productDetails/HistoryParts';
+import { CARD } from '../components/ui/historyRange';
+import { Empty, LoadError, Loading, Pager, Th, Tile } from '../components/ui/DataParts';
 
 const PAGE = 50;
 const pct = (v: number | null | undefined) => (v == null ? '—' : `⁦${v.toFixed(1)}%⁩`);
@@ -29,11 +30,12 @@ const StockValuationReport: React.FC = () => {
   const [category, setCategory] = useState<string | null>(null);
   const [onlyNoCost, setOnlyNoCost] = useState(false);
   const [page, setPage] = useState(1);
+  const [warehouseId, setWarehouseId] = useState('');
   const [exporting, setExporting] = useState(false);
 
   const { data, isLoading, error } = useQuery<StockValuation>({
-    queryKey: ['report', 'stock-valuation', companyId],
-    queryFn: () => reportService.stockValuation(companyId),
+    queryKey: ['report', 'stock-valuation', companyId, warehouseId],
+    queryFn: () => reportService.stockValuation(companyId, warehouseId),
     enabled: !!companyId,
   });
 
@@ -103,16 +105,15 @@ const StockValuationReport: React.FC = () => {
   };
 
   return (
-    <Layout>
+    <>
       <div className="w-full space-y-5">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">قيمة المخزون</h1>
-            <p className="mt-1 text-sm text-gray-600">قيمة البضاعة الموجودة الآن بسعر التكلفة وبسعر البيع، والربح المتوقع منها.</p>
-          </div>
-          <HeaderAction icon={Printer} label="طباعة" onClick={handlePrint} busy={printing} disabled={!shown.length} />
+        <PageHeader title="قيمة المخزون" subtitle="قيمة البضاعة الموجودة الآن بسعر التكلفة وبسعر البيع، والربح المتوقع منها.">
+          <div className="flex flex-wrap items-center gap-2">
+            <WarehousePicker compact allowAll value={warehouseId} onChange={id => { setWarehouseId(id); setPage(1); setCategory(null); }} />
+            <HeaderAction icon={Printer} label="طباعة" onClick={handlePrint} busy={printing} disabled={!shown.length} />
             <HeaderAction icon={Download} label="Excel" onClick={handleExport} busy={exporting} disabled={!shown.length} />
-        </div>
+          </div>
+        </PageHeader>
 
         {error ? (
           <LoadError />
@@ -121,7 +122,7 @@ const StockValuationReport: React.FC = () => {
         ) : (
           <>
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <Tile label="القيمة بسعر التكلفة" value={formatCurrency(data.totals.costValue)} sub={`حتى ${dayLabel(data.asOf)}`} />
+              <Tile label="القيمة بسعر التكلفة" value={formatCurrency(data.totals.costValue)} sub={`${data.warehouse ? `${data.warehouse.name} · ` : ''}حتى ${dayLabel(data.asOf)}`} />
               <Tile label="القيمة بسعر البيع" value={formatCurrency(data.totals.saleValue)} sub="لو بيع كله بالسعر الحالي" />
               <Tile label="الربح المتوقع" value={formatCurrency(data.totals.profit)} tone={data.totals.profit < 0 ? 'bad' : 'good'} sub={`هامش ${pct(data.totals.margin)}`} />
               <Tile label="أصناف في المخزون" value={formatNumber(data.totals.products)} sub={`${formatNumber(data.totals.outOfStock)} صنف نفد`} />
@@ -214,7 +215,7 @@ const StockValuationReport: React.FC = () => {
                 <Empty text={data.rows.length ? 'لا توجد نتائج مطابقة' : 'لا توجد بضاعة في المخزون'} />
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[48rem] text-sm">
+                  <table className="rtable w-full min-w-[48rem] text-sm">
                     <thead className="bg-gray-50">
                       <tr>
                         <Th>المنتج</Th>
@@ -265,7 +266,7 @@ const StockValuationReport: React.FC = () => {
           </>
         )}
       </div>
-    </Layout>
+    </>
   );
 };
 

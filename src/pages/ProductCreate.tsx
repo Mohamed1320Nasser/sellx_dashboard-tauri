@@ -1,7 +1,6 @@
 import React, { useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
-import { Layout } from '../components/layout';
 import { Input, Textarea, Select } from '../components/ui';
 import ProductFormSection from '../components/products/ProductFormSection';
 import FormSaveBar from '../components/products/FormSaveBar';
@@ -12,6 +11,7 @@ import { productService } from '../services/productService';
 import toast from 'react-hot-toast';
 import { validateBarcodeFormat } from '../services/barcodeService';
 import ProductUnitFields from '../components/products/ProductUnitFields';
+import ExpiryTrackingField from '../components/products/ExpiryTrackingField';
 import ProductPacksEditor, { packsProblem, rowsToPacks, type PackRow } from '../components/products/ProductPacksEditor';
 import { normalizeDigits, parseQty, toQty } from '../utils/quantity';
 
@@ -37,6 +37,7 @@ const ProductCreate: React.FC = () => {
     unit: '',
     allowDecimalQty: false,
     scaleCode: '',
+    trackExpiry: false,
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -199,6 +200,7 @@ const ProductCreate: React.FC = () => {
         minStockLevel: toQty(normalizeDigits(formData.minStockLevel)),
         unit: formData.unit.trim() || null,
         allowDecimalQty: formData.allowDecimalQty,
+        trackExpiry: formData.trackExpiry,
         ...(formData.allowDecimalQty && formData.scaleCode.trim() && { scaleCode: formData.scaleCode.trim() }),
         ...(rowsToPacks(packRows).length && { packs: rowsToPacks(packRows) }),
         categoryId: formData.categoryId,
@@ -228,7 +230,7 @@ const ProductCreate: React.FC = () => {
   ];
 
   return (
-    <Layout>
+    <>
       <form onSubmit={handleSubmit} className="mx-auto w-full max-w-4xl space-y-5">
         {/* Header */}
         <div className="flex items-center gap-3">
@@ -241,7 +243,7 @@ const ProductCreate: React.FC = () => {
             <ArrowRight className="h-5 w-5" />
           </button>
           <div>
-            <h1 className="text-xl font-bold text-gray-900">إضافة منتج جديد</h1>
+            <h1 className="text-2xl font-bold text-gray-900">إضافة منتج جديد</h1>
             <p className="text-sm text-gray-500">البيانات الأساسية للمنتج. الأسعار والكميات لاحقاً من قوائم الأسعار وحركة المخزون.</p>
           </div>
         </div>
@@ -424,6 +426,13 @@ const ProductCreate: React.FC = () => {
               placeholder="0"
             />
           </div>
+          <div className="mt-4">
+            <ExpiryTrackingField
+              checked={formData.trackExpiry}
+              onChange={trackExpiry => setFormData(prev => ({ ...prev, trackExpiry }))}
+              hasStock={toQty(normalizeDigits(formData.stockQuantity)) > 0}
+            />
+          </div>
         </ProductFormSection>
 
         <FormSaveBar
@@ -433,7 +442,7 @@ const ProductCreate: React.FC = () => {
           hint={!formData.sellingPrice.trim() ? 'سيُحفظ بدون سعر بيع' : undefined}
         />
       </form>
-    </Layout>
+    </>
   );
 };
 

@@ -24,6 +24,8 @@ export interface Shift {
     name: string;
     location: string | null;
     description: string | null;
+    /** the warehouse sales on this register take stock from (null = main) */
+    warehouseId?: string | null;
   };
   user: {
     id: number;
@@ -85,12 +87,16 @@ interface CreateShiftRequest {
   registerId: string;
   openingBalance: number;
   notes?: string;
+  /** cash box the float is taken from */
+  accountId?: string;
 }
 
 interface CloseShiftRequest {
   companyId: number;
   actualCash: number;
   closingNotes?: string;
+  /** cash box the counted cash goes into */
+  accountId?: string;
 }
 
 interface CreateCashMovementRequest {
@@ -107,6 +113,8 @@ interface CreateCashMovementRequest {
   reason: string;
   reference?: string;
   notes?: string;
+  /** BANK_DEPOSIT: the bank account */
+  accountId?: string;
 }
 
 interface ShiftFilters {

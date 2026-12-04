@@ -47,6 +47,9 @@ export interface InventoryAnalyticsFilters {
   categoryId?: number;
 }
 
+/** Some endpoints send { success, data } inside the envelope: take the result either way */
+const unwrap = (d: any) => (d && typeof d === "object" && "success" in d && "data" in d ? d.data : d);
+
 class AnalyticsService {
   // Sales Trends Analytics
   async getSalesTrends(
@@ -83,7 +86,7 @@ class AnalyticsService {
       (response as any).error === false
     ) {
       const extractedData = (response as any).data;
-      return extractedData as SalesTrendsAnalyticsResponse;
+      return unwrap(extractedData) as SalesTrendsAnalyticsResponse;
     } else {
       throw new Error("Invalid response format from API");
     }
@@ -127,7 +130,7 @@ class AnalyticsService {
       (response as any).error === false
     ) {
       const extractedData = (response as any).data;
-      return extractedData as ProductPerformanceResponse;
+      return unwrap(extractedData) as ProductPerformanceResponse;
     } else {
       throw new Error("Invalid response format from API");
     }
@@ -165,7 +168,7 @@ class AnalyticsService {
       (response as any).error === false
     ) {
       const extractedData = (response as any).data;
-      return extractedData as CustomerAnalyticsResponse;
+      return unwrap(extractedData) as CustomerAnalyticsResponse;
     } else {
       throw new Error("Invalid response format from API");
     }
@@ -200,16 +203,17 @@ class AnalyticsService {
       (response as any).error === false
     ) {
       const extractedData = (response as any).data;
-      return extractedData as InventoryAnalyticsResponse;
+      return unwrap(extractedData) as InventoryAnalyticsResponse;
     } else {
       throw new Error("Invalid response format from API");
     }
   }
 
   // Dashboard Summary
-  async getDashboardSummary(companyId: number): Promise<DashboardSummary> {
+  async getDashboardSummary(companyId: number, range?: { from: string; to: string }): Promise<DashboardSummary> {
+    const q = range ? `?from=${range.from}&to=${range.to}` : "";
     const response = await apiClient.get(
-      `/analytics/dashboard-summary/${companyId}`
+      `/analytics/dashboard-summary/${companyId}${q}`
     );
 
     // Extract data from the response format: { msg: "ok", status: 200, data: result, error: false }
@@ -219,6 +223,7 @@ class AnalyticsService {
       (response as any).error === false
     ) {
       const extractedData = (response as any).data;
+      if (extractedData?.success === false) throw new Error(extractedData.error || "تعذر تحميل لوحة التحكم");
       return (extractedData as any).data as DashboardSummary;
     } else {
       throw new Error("Invalid response format from API");

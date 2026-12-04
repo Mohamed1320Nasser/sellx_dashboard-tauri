@@ -34,6 +34,8 @@ export const NEEDS_INTERNET = "هذه العملية تحتاج اتصال با�
 const SAVED_ON_PC = "تم الحفظ على هذا الجهاز وسيُرسل تلقائياً عند عودة الإنترنت";
 
 const uuid = () => crypto.randomUUID();
+/** digits only, without the country code / leading zero (same as phoneKey on the server) */
+export const phoneKey = (v: unknown) => String(v ?? "").replace(/\D/g, "").replace(/^(00)?20/, "").replace(/^0+/, "");
 const KEY_FORMAT = /^[A-Za-z0-9_-]{8,64}$/;
 
 type Action = OfflineAction & { view?: any; localId?: number };
@@ -205,9 +207,13 @@ async function clientCreate(req: LocalRequest) {
   const c = need();
   const name = String(req.body?.name ?? "").trim();
   if (!name) throw new LocalHttpError(400, "اسم العميل مطلوب");
-  // same name as a customer the shop already has: use that customer (the server would link them too)
-  const same = [...(await localClients()), ...c.clients].find(x => String(x.name).trim().toLowerCase() === name.toLowerCase());
-  if (same) return { data: clientView(same, c.priceLists), msg: "العميل موجود بالفعل، تم اختياره" };
+  const phone = String(req.body?.phone ?? "").trim();
+  // the server needs a phone for a customer added offline (it is how the same person is recognised)
+  if (!phoneKey(phone)) throw new LocalHttpError(400, "رقم هاتف العميل مطلوب");
+  // the same phone = a customer the shop already has: use that customer (the server links them too).
+  // The same name with another phone is a different person.
+  const same = [...(await localClients()), ...c.clients].find(x => phoneKey(x.phone) === phoneKey(phone));
+  if (same) return { data: clientView(same, c.priceLists), msg: `هذا الرقم مسجل للعميل "${same.name}"، تم اختياره` };
   const user = sessionUser();
   const localId = -(await localStore!.nextSeq("localClient"));
   const actionId = uuid();
@@ -494,6 +500,8 @@ async function saleCreate(req: LocalRequest) {
     at,
     receiptNumber,
     payload,
+    // the server files the sale in this shift, even if it is closed by the time the sale arrives
+    shiftId: shift?.id ?? null,
     ...(clientActionId && { clientActionId }),
     view: { pieces, clientId, unpaid: pay.unpaid, total: totals.grandTotal, cash: pay.cash, parts: pay.parts, shiftId: shift?.id ?? null, response },
   };

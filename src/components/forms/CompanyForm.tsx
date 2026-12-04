@@ -51,21 +51,17 @@ const CompanyForm: React.FC<CompanyFormProps> = ({
   const { isChecking, isAvailable, error: usernameError } = useUsernameCheck(adminUsername || "");
 
   const handleFormSubmit = (data: CompanyFormData) => {
-    console.log('Company form submit attempt:', { data, isChecking, isAvailable });
 
     // Don't submit if username is still being checked
     if (isChecking) {
-      console.log('Blocked: Still checking username');
       return;
     }
 
     // Validate username is available
     if (isAvailable !== true) {
-      console.log('Blocked: Username not available', { isAvailable });
       return; // Username is not confirmed available
     }
 
-    console.log('Submitting company form:', data);
     onSubmit(data, profileFile);
   };
 

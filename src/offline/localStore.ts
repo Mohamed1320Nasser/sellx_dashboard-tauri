@@ -19,6 +19,8 @@ export interface OfflineAction {
   payload: Record<string, any>;
   receiptNumber?: string;
   clientActionId?: string;
+  /** sale.create: the shift it was rung up in (null = none) */
+  shiftId?: string | null;
 }
 
 /** a provisional record saved in the same transaction as its action (null data = remove) */
@@ -59,6 +61,8 @@ export interface StoreStatus {
   journalMirror?: string | null;
   mirrorError?: string | null;
   restorePending?: boolean;
+  /** the local database is encrypted (key in the OS key store) */
+  encrypted?: boolean;
 }
 
 export interface LocalStore {
@@ -83,6 +87,10 @@ export interface LocalStore {
   backupList(): Promise<BackupInfo[]>;
   backupRestore(name: string): Promise<void>;
   setMirror(dir: string | null): Promise<void>;
+  /** desktop only: the database key (encrypted data with no key on this PC = locked) */
+  keyState?(): Promise<{ locked: boolean; check: string | null }>;
+  keyExport?(): Promise<{ key: string; check: string } | null>;
+  keyRestore?(key: string): Promise<void>;
 }
 
 const desktopStore: LocalStore = {
@@ -107,11 +115,16 @@ const desktopStore: LocalStore = {
   backupList: () => invoke("offline_backup_list"),
   backupRestore: name => invoke("offline_backup_restore", { name }),
   setMirror: dir => invoke("offline_set_mirror", { dir }),
+  keyState: () => invoke("offline_key_state"),
+  keyExport: () => invoke("offline_key_export"),
+  keyRestore: key => invoke("offline_key_restore", { key }),
 };
 
 // ---------------------------------------------------------------------------- development fallback
 
 const P = "sellx-offline-dev:";
+/** same as MAX_SERVER_RETRIES in src-tauri/src/offline.rs */
+const MAX_SERVER_RETRIES = 8;
 const read = <T,>(k: string, d: T): T => {
   try {
     const v = localStorage.getItem(P + k);
@@ -190,6 +203,8 @@ const devStore: LocalStore = {
       if (!r) continue;
       if (res.status === "applied" || res.status === "duplicate") Object.assign(r, { status: "sent", result: res.result ?? null, error: null, doneAt: now });
       else if (res.status === "rejected") Object.assign(r, { status: "rejected", attempts: r.attempts + 1, error: res.error ?? null, doneAt: now });
+      else if (r.attempts + 1 >= MAX_SERVER_RETRIES)
+        Object.assign(r, { status: "rejected", attempts: r.attempts + 1, doneAt: now, error: { status: 500, msg: `تعذر على الخادم تسجيل هذه العملية بعد ${MAX_SERVER_RETRIES} محاولات، فتم إيقافها حتى لا تؤخر باقي العمليات. أعد المحاولة لاحقاً أو أبلغ الدعم`, detail: res.error ?? null } });
       else Object.assign(r, { attempts: r.attempts + 1, error: res.error ?? null });
     }
     write("outbox", rows);

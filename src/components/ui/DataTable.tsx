@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { Search, ChevronLeft, ChevronRight, Edit, Trash2, Eye, MoreVertical, Filter, ChevronDown, Check, Loader2 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { DateRangeFilter, DateRange } from '../filters';
 
 export interface Column<T> {
@@ -8,6 +9,8 @@ export interface Column<T> {
     render?: (item: T) => React.ReactNode;
     sortable?: boolean;
     width?: string;
+    /** phones (cards instead of a table): 'title' heads the card (default: the first column), 'hide' leaves it out */
+    mobile?: 'title' | 'hide';
 }
 
 interface Action<T> {
@@ -64,7 +67,14 @@ interface DataTableProps<T> {
     onSelectionChange?: (ids: (string | number)[]) => void;
     /** Optional toolbar rendered above the table when ≥1 row is selected. */
     renderBulkActions?: (selectedIds: (string | number)[]) => React.ReactNode;
+    /** clicking a row opens this page (Ctrl/⌘-click: new tab); clicks on buttons, links and inputs inside the row are left alone */
+    rowHref?: (item: T) => string | undefined;
 }
+
+/** a click that landed on something interactive inside the row, or ended a text selection */
+const isInnerControl = (e: React.MouseEvent) =>
+    !!(e.target as HTMLElement).closest('a, button, input, select, textarea, label, [role="menu"], [role="menuitem"]') ||
+    !!window.getSelection()?.toString();
 
 // Custom Filter Select Dropdown Component (matches Select.tsx style)
 interface FilterSelectDropdownProps {
@@ -403,7 +413,19 @@ function DataTable<T extends { id?: string | number }>({
     selectedIds = [],
     onSelectionChange,
     renderBulkActions,
+    rowHref,
 }: DataTableProps<T>) {
+    const navigate = useNavigate();
+    const [showFilters, setShowFilters] = useState(false);
+    const activeFilters =
+        filters.filter((f) => (f.type === 'checkbox' ? !!f.value : f.value !== '' && f.value !== 'all' && f.value !== 'ALL' && f.value !== undefined)).length +
+        (dateRangeFilter?.value.startDate || dateRangeFilter?.value.endDate ? 1 : 0);
+    const openRow = (e: React.MouseEvent, item: T) => {
+        const href = rowHref?.(item);
+        if (!href || isInnerControl(e)) return;
+        if (e.ctrlKey || e.metaKey) window.open(href, '_blank');
+        else navigate(href);
+    };
     const [searchQuery, setSearchQuery] = useState('');
     const [internalCurrentPage, setInternalCurrentPage] = useState(1);
     const [internalPageSize, setInternalPageSize] = useState(initialPageSize);
@@ -518,14 +540,14 @@ function DataTable<T extends { id?: string | number }>({
                 return 'bg-yellow-50 text-yellow-600 hover:bg-yellow-100 border border-yellow-200';
             case 'primary':
             default:
-                return 'bg-blue-50 text-blue-600 hover:bg-blue-100 border border-blue-200';
+                return 'bg-primary-50 text-primary-700 hover:bg-primary-100 border border-primary-200';
         }
     };
 
     return (
         <div className="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
             {/* Header */}
-            <div className="p-6 border-b border-gray-200">
+            <div className="border-b border-gray-200 p-4 md:p-6">
                 <div className="flex flex-col gap-4">
                     {/* Title Row */}
                     {title && (
@@ -536,7 +558,7 @@ function DataTable<T extends { id?: string | number }>({
                     <div className="flex flex-wrap items-center gap-3">
                         {/* Search */}
                         {showSearch && (
-                            <div className="relative flex-1 min-w-[250px]">
+                            <div className="relative min-w-0 flex-1 md:min-w-[250px]">
                                 <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
                                 <input
                                     type="text"
@@ -548,6 +570,22 @@ function DataTable<T extends { id?: string | number }>({
                             </div>
                         )}
 
+                        {/* phones: the filters fold behind one button (with how many are on) */}
+                        {(filters.length > 0 || dateRangeFilter) && (
+                            <button
+                                type="button"
+                                onClick={() => setShowFilters((v) => !v)}
+                                aria-expanded={showFilters}
+                                className={`inline-flex h-[42px] shrink-0 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium md:hidden ${
+                                    activeFilters ? 'border-primary-300 bg-primary-50 text-primary-700' : 'border-gray-300 bg-white text-gray-700'
+                                }`}
+                            >
+                                <Filter className="h-4 w-4" />
+                                فلترة
+                                {activeFilters > 0 && <span className="rounded-full bg-primary-600 px-1.5 text-[11px] leading-5 text-white">{activeFilters}</span>}
+                            </button>
+                        )}
+                        <div className={`${showFilters ? 'grid' : 'hidden'} w-full grid-cols-1 gap-2 md:contents [&>div>*]:max-md:w-full`}>
                         {/* Filters */}
                         {filters.length > 0 && filters.map((filter) => (
                             <div key={filter.key} className="flex items-center">
@@ -588,6 +626,7 @@ function DataTable<T extends { id?: string | number }>({
                                 />
                             </div>
                         )}
+                        </div>
                     </div>
                 </div>
             </div>
@@ -616,8 +655,58 @@ function DataTable<T extends { id?: string | number }>({
                 </div>
             )}
 
+            {/* Phones: one card per row */}
+            <div className={`divide-y divide-gray-100 md:hidden ${loading && !isInitialLoad ? 'opacity-60' : ''}`}>
+                {loading && isInitialLoad ? (
+                    <div className="flex items-center justify-center py-12 text-gray-600">
+                        <Loader2 className="ml-3 h-7 w-7 animate-spin text-primary-600" /> جاري التحميل...
+                    </div>
+                ) : displayData.length === 0 ? (
+                    <p className="px-4 py-12 text-center text-gray-500">{emptyMessage}</p>
+                ) : (
+                    displayData.map((item, rowIndex) => {
+                        const titleCol = columns.find((c) => c.mobile === 'title') ?? columns[0];
+                        const rest = columns.filter((c) => c !== titleCol && c.mobile !== 'hide');
+                        const cell = (c: Column<T>) => (c.render ? c.render(item) : (item as any)[c.key]);
+                        const rowSelected = item.id !== undefined && selectedSet.has(item.id);
+                        return (
+                            <div
+                                key={item.id || rowIndex}
+                                onClick={rowHref ? (e) => openRow(e, item) : undefined}
+                                className={`px-4 py-3 ${rowHref ? 'cursor-pointer active:bg-gray-50' : ''} ${rowSelected ? 'bg-primary-50/60' : ''}`}
+                            >
+                                <div className="flex items-start gap-2">
+                                    {selectable && (
+                                        <input
+                                            type="checkbox"
+                                            checked={rowSelected}
+                                            disabled={item.id === undefined}
+                                            onChange={() => item.id !== undefined && toggleRow(item.id)}
+                                            aria-label="تحديد الصف"
+                                            className="mt-1 h-5 w-5 rounded border-gray-300 text-primary-600"
+                                        />
+                                    )}
+                                    <div className="min-w-0 flex-1 text-sm font-semibold text-gray-900">{cell(titleCol)}</div>
+                                    {actions.length > 0 && <ActionsDropdown actions={actions} item={item} loading={loading} />}
+                                </div>
+                                {rest.length > 0 && (
+                                    <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2">
+                                        {rest.map((c) => (
+                                            <div key={c.key} className="min-w-0">
+                                                <dt className="text-[11px] text-gray-500">{c.label}</dt>
+                                                <dd className="min-w-0 break-words text-sm text-gray-900">{cell(c)}</dd>
+                                            </div>
+                                        ))}
+                                    </dl>
+                                )}
+                            </div>
+                        );
+                    })
+                )}
+            </div>
+
             {/* Table */}
-            <div className="overflow-x-auto relative">
+            <div className="relative overflow-x-auto max-md:hidden">
                 {/* Subtle loading overlay - keeps previous data visible */}
                 {loading && !isInitialLoad && displayData.length > 0 && (
                     <div className="absolute inset-0 bg-white/60 backdrop-blur-[1px] z-10 flex items-center justify-center pointer-events-none">
@@ -631,7 +720,7 @@ function DataTable<T extends { id?: string | number }>({
                     <thead className="bg-gray-50 border-b border-gray-200">
                         <tr>
                             {selectable && (
-                                <th className="px-6 py-4 text-right w-12">
+                                <th className="px-4 py-4 text-right w-12">
                                     <input
                                         type="checkbox"
                                         checked={allPageSelected}
@@ -647,7 +736,7 @@ function DataTable<T extends { id?: string | number }>({
                             {columns.map((column, index) => (
                                 <th
                                     key={column.key}
-                                    className={`px-6 py-4 text-right text-sm font-semibold text-gray-700 ${
+                                    className={`px-4 py-4 text-right text-sm font-semibold text-gray-700 ${
                                         column.width || ''
                                     }`}
                                 >
@@ -655,7 +744,7 @@ function DataTable<T extends { id?: string | number }>({
                                 </th>
                             ))}
                             {actions.length > 0 && (
-                                <th className="px-6 py-4 text-right text-sm font-semibold text-gray-700 w-32">
+                                <th className="px-4 py-4 text-right text-sm font-semibold text-gray-700 w-24">
                                     الإجراءات
                                 </th>
                             )}
@@ -689,10 +778,11 @@ function DataTable<T extends { id?: string | number }>({
                                 return (
                                 <tr
                                     key={item.id || rowIndex}
-                                    className={`transition-all duration-200 ${rowSelected ? 'bg-primary-50/60 hover:bg-primary-50' : 'hover:bg-gray-50'} ${loading ? 'opacity-60' : ''}`}
+                                    onClick={rowHref ? (e) => openRow(e, item) : undefined}
+                                    className={`transition-all duration-200 ${rowHref ? 'cursor-pointer ' : ''}${rowSelected ? 'bg-primary-50/60 hover:bg-primary-50' : 'hover:bg-gray-50'} ${loading ? 'opacity-60' : ''}`}
                                 >
                                     {selectable && (
-                                        <td className="px-6 py-4 w-12">
+                                        <td className="px-4 py-4 w-12">
                                             <input
                                                 type="checkbox"
                                                 checked={rowSelected}
@@ -706,7 +796,7 @@ function DataTable<T extends { id?: string | number }>({
                                     {columns.map((column) => (
                                         <td
                                             key={column.key}
-                                            className="px-6 py-4 text-sm text-gray-900"
+                                            className="px-4 py-4 text-sm text-gray-900"
                                         >
                                             {column.render
                                                 ? column.render(item)
@@ -714,7 +804,7 @@ function DataTable<T extends { id?: string | number }>({
                                         </td>
                                     ))}
                                     {actions.length > 0 && (
-                                        <td className="px-6 py-4">
+                                        <td className="px-4 py-4">
                                             <ActionsDropdown
                                                 actions={actions}
                                                 item={item}

@@ -124,7 +124,7 @@ const ReturnStatusForm: React.FC<ReturnStatusFormProps> = ({
           </label>
           <select
             {...register("status")}
-            className={`w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent ${errors.status ? 'border-red-500' : ''}`}
+            className={`w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent ${errors.status ? 'border-red-500' : ''}`}
           >
             <option value="PENDING">في الانتظار</option>
             <option value="COMPLETED">مكتمل</option>
@@ -164,7 +164,7 @@ const ReturnStatusForm: React.FC<ReturnStatusFormProps> = ({
           <textarea
             {...register("notes")}
             rows={3}
-            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
             placeholder="أدخل أي ملاحظات حول تغيير الحالة"
           />
         </div>

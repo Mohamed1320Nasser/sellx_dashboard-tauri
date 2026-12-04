@@ -6,8 +6,8 @@ import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, X
 import { productHistoryService, type ProductPrices } from '../../services/productHistoryService';
 import { formatCurrency } from '../../utils';
 import { shopDayOf } from '../reports/reportDates';
-import { CARD, PAGE_SIZE, rangeLabel, rangeQuery, shopDate, shopDateTime, type HistoryRange } from './historyRange';
-import { Empty, LoadError, Loading, Pager, RangeBar, Th, Tile } from './HistoryParts';
+import { CARD, PAGE_SIZE, rangeLabel, rangeQuery, shopDate, shopDateTime, type HistoryRange } from '../ui/historyRange';
+import { Empty, LoadError, Loading, Pager, RangeBar, Th, Tile } from '../ui/DataParts';
 
 type Props = { productId: string; companyId: number; range: HistoryRange; onRange: (r: HistoryRange) => void };
 
@@ -109,7 +109,7 @@ const ProductPricesTab: React.FC<Props> = ({ productId, companyId, range, onRang
           <Empty text={`لم يتغير سعر هذا المنتج في ${rangeLabel(range)}`} />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="rtable w-full text-sm">
               <thead className="bg-gray-50">
                 <tr>
                   <Th>التاريخ</Th>

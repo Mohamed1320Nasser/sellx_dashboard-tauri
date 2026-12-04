@@ -9,7 +9,7 @@ export interface HistoryQuery {
   type?: MovementType;
 }
 
-export type MovementType = 'PURCHASE' | 'SALE' | 'ADJUSTMENT' | 'RETURN' | 'STOCKTAKE';
+export type MovementType = 'PURCHASE' | 'SALE' | 'ADJUSTMENT' | 'RETURN' | 'STOCKTAKE' | 'TRANSFER';
 
 interface Paged {
   total: number;

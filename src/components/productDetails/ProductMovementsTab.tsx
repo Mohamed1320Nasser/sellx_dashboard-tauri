@@ -1,23 +1,17 @@
 import React, { useState } from 'react';
+import { MOVEMENT_ORDER, movementType } from '../../constants/stockMovementTypes';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { productHistoryService, type MovementType, type ProductMovements } from '../../services/productHistoryService';
 import { formatNumber } from '../../utils';
 import { formatQty } from '../../utils/quantity';
 import { exportReportToExcel } from '../../utils/reportExport';
-import { CARD, EXPORT_LIMIT, PAGE_SIZE, rangeLabel, rangeQuery, shopDateTime, type HistoryRange } from './historyRange';
-import { Empty, LoadError, Loading, Pager, RangeBar, Th } from './HistoryParts';
+import { CARD, EXPORT_LIMIT, PAGE_SIZE, rangeLabel, rangeQuery, shopDateTime, type HistoryRange } from '../ui/historyRange';
+import { Empty, LoadError, Loading, Pager, RangeBar, Th } from '../ui/DataParts';
 
 type Props = { productId: string; productName: string; companyId: number; companyName?: string; range: HistoryRange; onRange: (r: HistoryRange) => void };
 
-const TYPES: Record<MovementType, { label: string; cls: string }> = {
-  PURCHASE: { label: 'شراء', cls: 'bg-blue-50 text-blue-700' },
-  SALE: { label: 'بيع', cls: 'bg-emerald-50 text-emerald-700' },
-  RETURN: { label: 'مرتجع', cls: 'bg-violet-50 text-violet-700' },
-  ADJUSTMENT: { label: 'تعديل', cls: 'bg-amber-50 text-amber-800' },
-  STOCKTAKE: { label: 'جرد', cls: 'bg-gray-100 text-gray-700' },
-};
-const ORDER: MovementType[] = ['PURCHASE', 'SALE', 'RETURN', 'ADJUSTMENT', 'STOCKTAKE'];
+const ORDER = MOVEMENT_ORDER as MovementType[];
 
 /** "Sale INV-2026-0018" / "Return: RET-..." / "Purchase A1" -> the document number alone */
 const docOf = (ref: string | null) => (ref ? ref.replace(/^(Sale|Purchase|Return):?\s*/i, '') : '');
@@ -44,7 +38,7 @@ const ProductMovementsTab: React.FC<Props> = ({ productId, productName, companyI
         all.rows,
         [
           { header: 'التاريخ', accessor: r => shopDateTime(r.at) },
-          { header: 'النوع', accessor: r => TYPES[r.type]?.label || r.type },
+          { header: 'النوع', accessor: r => movementType(r.type).label },
           { header: 'الكمية', accessor: r => r.qty },
           { header: 'قبل', accessor: r => r.before },
           { header: 'بعد', accessor: r => r.after },
@@ -80,7 +74,7 @@ const ProductMovementsTab: React.FC<Props> = ({ productId, productName, companyI
 
       {/* kinds of movement: a filter that also shows the net quantity of each */}
       <div className="flex flex-wrap gap-2">
-        {[{ id: '' as const, label: 'الكل', count: allCount, qty: null as number | null }, ...ORDER.map(t => ({ id: t, label: TYPES[t].label, count: countOf(t)?.count || 0, qty: countOf(t)?.qty ?? null }))].map(f => {
+        {[{ id: '' as const, label: 'الكل', count: allCount, qty: null as number | null }, ...ORDER.map(t => ({ id: t, label: movementType(t).label, count: countOf(t)?.count || 0, qty: countOf(t)?.qty ?? null }))].map(f => {
           const selected = type === f.id;
           if (f.id && !f.count && !selected) return null;
           return (
@@ -114,7 +108,7 @@ const ProductMovementsTab: React.FC<Props> = ({ productId, productName, companyI
           <Empty text={`لا حركة مخزون في ${rangeLabel(range)}`} />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="rtable w-full text-sm">
               <thead className="bg-gray-50">
                 <tr>
                   <Th>التاريخ</Th>
@@ -127,12 +121,12 @@ const ProductMovementsTab: React.FC<Props> = ({ productId, productName, companyI
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {data.rows.map(r => {
-                  const t = TYPES[r.type] || { label: r.type, cls: 'bg-gray-100 text-gray-700' };
+                  const t = movementType(r.type);
                   return (
                     <tr key={r.id} className="hover:bg-gray-50/60">
                       <td className="whitespace-nowrap px-4 py-3 text-gray-600">{shopDateTime(r.at)}</td>
                       <td className="px-4 py-3">
-                        <span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${t.cls}`}>{t.label}</span>
+                        <span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${t.chip}`}>{t.label}</span>
                       </td>
                       <td className={`whitespace-nowrap px-4 py-3 font-semibold ${r.qty > 0 ? 'text-emerald-700' : 'text-red-600'}`} dir="ltr" style={{ textAlign: 'right' }}>
                         {r.qty > 0 ? '+' : ''}

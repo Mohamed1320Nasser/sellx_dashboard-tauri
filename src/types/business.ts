@@ -169,6 +169,7 @@ export enum StockMovementType {
   ADJUSTMENT = "ADJUSTMENT",
   RETURN = "RETURN",
   STOCKTAKE = "STOCKTAKE",
+  TRANSFER = "TRANSFER",
 }
 
 export interface StockMovement {
@@ -1026,7 +1027,21 @@ export interface InventoryAnalyticsResponse {
 }
 
 // Dashboard Summary
+/** A cashier's own day (the dashboard of a cashier the owner hasn't allowed the whole shop) */
+export interface OwnDay {
+  todaysRevenue: number;
+  todaysOrders: number;
+  todaysAverageOrderValue: number;
+  /** invoices this cashier put on hold */
+  heldCount: number;
+  /** this cashier's open shift, if any */
+  shift: { id: string; startTime: string; register: string | null; openingBalance: number; sales: number; orders: number } | null;
+}
+
 export interface DashboardSummary {
+  /** "own": a cashier's own day (own + stock alerts only); "shop": everything below */
+  scope?: "shop" | "own";
+  own?: OwnDay;
   /** the days the "current" figures cover (shop days, yyyy-MM-dd) */
   period?: { days: number; from: string; to: string; previousFrom: string; previousTo: string };
   overview: {
@@ -1369,6 +1384,8 @@ export interface CreateExpenseRequest {
   notes?: string;
   expenseDate?: string;
   receiptFileId?: number;
+  /** treasury account it is paid from (default: the method's default) */
+  accountId?: string;
 }
 
 export interface UpdateExpenseRequest {
@@ -1380,6 +1397,7 @@ export interface UpdateExpenseRequest {
   notes?: string;
   expenseDate?: string;
   receiptFileId?: number;
+  accountId?: string;
 }
 
 export interface GetExpenseListRequest {

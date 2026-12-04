@@ -1,8 +1,9 @@
+import { useCanViewCost } from '../hooks/useCanViewCost';
+import { useProductStocks, useWarehouses } from '../hooks/api/useWarehouses';
 import React, { useState } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Package, Edit, Trash2, Tag, LayoutGrid, ShoppingCart, Truck, LineChart as LineChartIcon, ArrowLeftRight } from 'lucide-react';
-import { Layout } from '../components/layout';
+import { ArrowLeft, Package, Edit, Trash2, Tag, LayoutGrid, ShoppingCart, Truck, LineChart as LineChartIcon, ArrowLeftRight, CalendarClock } from 'lucide-react';
 import { Button, ConfirmDialog } from '../components/ui';
 import { PermissionGuard } from '../components/common/PermissionGuard';
 import { useSessionAuthStore } from '../stores/sessionAuthStore';
@@ -13,20 +14,22 @@ import { printBarcode } from '../services/smartPrintService';
 import toast from 'react-hot-toast';
 import { PrintBarcodeModal } from '../components/modals/PrintBarcodeModal';
 import { formatQty, unitOf } from '../utils/quantity';
-import { HeaderAction } from '../components/common/HeaderAction';
+import { HeaderAction } from '../components/ui/HeaderAction';
 import { usePermissionStore } from '../stores/permissionStore';
 import { productHistoryService, type ProductInsights } from '../services/productHistoryService';
-import { Tile } from '../components/productDetails/HistoryParts';
-import { DEFAULT_RANGE, shopDate, type HistoryRange } from '../components/productDetails/historyRange';
+import { Tile } from '../components/ui/DataParts';
+import { DEFAULT_RANGE, shopDate, type HistoryRange } from '../components/ui/historyRange';
 import ProductOverviewTab from '../components/productDetails/ProductOverviewTab';
 import ProductSalesTab from '../components/productDetails/ProductSalesTab';
 import ProductPurchasesTab from '../components/productDetails/ProductPurchasesTab';
 import ProductPricesTab from '../components/productDetails/ProductPricesTab';
 import ProductMovementsTab from '../components/productDetails/ProductMovementsTab';
+import ProductBatchesTab from '../components/productDetails/ProductBatchesTab';
 
-type TabId = 'overview' | 'sales' | 'purchases' | 'prices' | 'movements';
-const TABS: { id: TabId; label: string; icon: React.ElementType; managers?: boolean }[] = [
+type TabId = 'overview' | 'batches' | 'sales' | 'purchases' | 'prices' | 'movements';
+const TABS: { id: TabId; label: string; icon: React.ElementType; managers?: boolean; expiry?: boolean }[] = [
   { id: 'overview', label: 'نظرة عامة', icon: LayoutGrid },
+  { id: 'batches', label: 'الصلاحية', icon: CalendarClock, managers: true, expiry: true },
   { id: 'sales', label: 'المبيعات', icon: ShoppingCart },
   { id: 'purchases', label: 'المشتريات', icon: Truck, managers: true },
   { id: 'prices', label: 'الأسعار', icon: LineChartIcon, managers: true },
@@ -35,6 +38,8 @@ const TABS: { id: TabId; label: string; icon: React.ElementType; managers?: bool
 
 const ProductDetails: React.FC = () => {
   const { id } = useParams<{ id: string }>();
+  const { multi: multiWarehouse } = useWarehouses();
+  const warehouseStocks = useProductStocks(id, multiWarehouse);
   const navigate = useNavigate();
   const { company } = useSessionAuthStore();
 
@@ -61,6 +66,7 @@ const ProductDetails: React.FC = () => {
   // managers and owners see costs, purchases and price history
   const role = usePermissionStore(state => state.role);
   const isManager = role === 'ADMIN' || role === 'MANAGER';
+  const showCost = useCanViewCost();
   const companyName = company?.company?.name || company?.name;
   const { data: insights } = useQuery<ProductInsights>({
     queryKey: ['product-history', 'insights', id, companyId],
@@ -71,7 +77,8 @@ const ProductDetails: React.FC = () => {
   // the open tab lives in the link (?tab=sales), so refresh and back keep it
   const [searchParams, setSearchParams] = useSearchParams();
   const asked = searchParams.get('tab') as TabId | null;
-  const tab: TabId = asked && TABS.some(t => t.id === asked && (!t.managers || isManager)) ? asked : 'overview';
+  const tracksExpiry = !!(productData as any)?.trackExpiry;
+  const tab: TabId = asked && TABS.some(t => t.id === asked && (!t.managers || isManager) && (!t.expiry || tracksExpiry)) ? asked : 'overview';
   const setTab = (t: TabId) =>
     setSearchParams(
       prev => {
@@ -148,7 +155,7 @@ const ProductDetails: React.FC = () => {
 
   if (isLoading) {
     return (
-      <Layout>
+      <>
         <div className="w-full space-y-6">
           <div className="animate-pulse">
             <div className="h-8 bg-gray-200 rounded w-1/4 mb-4"></div>
@@ -156,13 +163,13 @@ const ProductDetails: React.FC = () => {
             <div className="h-64 bg-gray-200 rounded mb-4"></div>
           </div>
         </div>
-      </Layout>
+      </>
     );
   }
 
   if (!companyId) {
     return (
-      <Layout>
+      <>
         <div className="w-full space-y-6">
           <div className="text-center py-12">
             <Package className="w-16 h-16 text-gray-400 mx-auto mb-4" />
@@ -173,13 +180,13 @@ const ProductDetails: React.FC = () => {
             </Button>
           </div>
         </div>
-      </Layout>
+      </>
     );
   }
 
   if (error || !product) {
     return (
-      <Layout>
+      <>
         <div className="w-full space-y-6">
           <div className="text-center py-12">
             <Package className="w-16 h-16 text-gray-400 mx-auto mb-4" />
@@ -190,7 +197,7 @@ const ProductDetails: React.FC = () => {
             </Button>
           </div>
         </div>
-      </Layout>
+      </>
     );
   }
 
@@ -199,11 +206,11 @@ const ProductDetails: React.FC = () => {
   const minStock = Number(product?.minStockLevel || 0);
   const isLowStock = minStock > 0 && currentStock <= minStock;
   const sellingPrice = insights?.sellingPrice ?? Number(product?.sellingPrice || 0);
-  const tabs = TABS.filter(t => !t.managers || isManager);
+  const tabs = TABS.filter(t => (!t.managers || isManager) && (!t.expiry || tracksExpiry));
   const tabProps = { productId: id || '', productName: product.name, companyId, companyName, range, onRange: setRange };
 
   return (
-    <Layout>
+    <>
       <div className="w-full space-y-5">
         {/* Header */}
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -258,7 +265,7 @@ const ProductDetails: React.FC = () => {
             }
           />
           <Tile label="سعر البيع" value={sellingPrice > 0 ? formatCurrency(sellingPrice) : 'بدون سعر'} tone={sellingPrice > 0 ? 'default' : 'warn'} sub={unit ? `لكل ${unit}` : 'للقطعة'} />
-          {isManager && (
+          {showCost && (
             <Tile
               label="التكلفة"
               value={insights?.purchasePrice !== undefined ? formatCurrency(insights.purchasePrice) : '—'}
@@ -277,6 +284,21 @@ const ProductDetails: React.FC = () => {
             sub={insights?.lastPurchase ? `آخر شراء ${shopDate(insights.lastPurchase.at)}` : insights ? 'لم يُشترَ بعد' : undefined}
           />
         </div>
+
+        {/* Where it is (only with two or more warehouses) */}
+        {multiWarehouse && warehouseStocks.data && warehouseStocks.data.list.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm shadow-sm">
+            <span className="font-medium text-gray-600">في المخازن:</span>
+            {warehouseStocks.data.list.map(w => (
+              <span
+                key={w.id}
+                className={`rounded-full px-3 py-1 ${w.quantity < 0 ? 'bg-red-50 text-red-700' : w.quantity === 0 ? 'bg-gray-50 text-gray-400' : 'bg-primary-50 text-primary-800'}`}
+              >
+                {w.name}: <b>{formatQty(w.quantity, unit)}</b>
+              </span>
+            ))}
+          </div>
+        )}
 
         {/* Tabs */}
         <div className="-mx-1 overflow-x-auto px-1">
@@ -305,6 +327,9 @@ const ProductDetails: React.FC = () => {
 
         <div role="tabpanel">
           {tab === 'overview' && <ProductOverviewTab product={product} insights={insights} unit={unit} />}
+          {tab === 'batches' && isManager && (
+            <ProductBatchesTab productId={id || ''} productName={product.name} companyId={companyId || 0} unit={(product as any).unit} allowDecimalQty={!!(product as any).allowDecimalQty} />
+          )}
           {tab === 'sales' && <ProductSalesTab {...tabProps} isManager={isManager} />}
           {tab === 'purchases' && isManager && <ProductPurchasesTab {...tabProps} />}
           {tab === 'prices' && isManager && <ProductPricesTab {...tabProps} />}
@@ -338,7 +363,7 @@ const ProductDetails: React.FC = () => {
           />
         )}
       </div>
-    </Layout>
+    </>
   );
 };
 

@@ -49,7 +49,7 @@ export const salaryService = {
   generateMonthlySalaries: (companyId: number, month: number, year: number): Promise<BackendApiResponse<any>> =>
     apiClient.post("/salary/generate-monthly", { companyId, month, year }),
 
-  // Edit salary payment (for SalariesEdit page)
+  // Edit salary payment
   edit: (id: string, data: UpdateSalaryRequest, companyId: number): Promise<BackendApiResponse<Salary>> =>
     apiClient.put(`/salary/single/${id}`, { ...data, companyId }),
 };

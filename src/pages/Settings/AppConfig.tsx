@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Layout } from '@/components/layout';
+import { PageHeader } from '../../components/ui';
+import ConfirmDialog from '../../components/ui/ConfirmDialog';
 import { Card, Button, Select } from '@/components/ui';
 import { useAppConfig } from '@/hooks/useAppConfig';
 import { refreshApiClientConfig } from '@/services/apiClient';
@@ -75,14 +76,15 @@ export default function AppConfigPage() {
     }
   };
 
-  const handleResetConfig = async () => {
-    if (window.confirm('هل أنت متأكد من إعادة تعيين جميع الإعدادات؟')) {
-      const success = await resetConfig();
-      if (success) {
-        toast.success('تم إعادة تعيين الإعدادات بنجاح');
-      } else {
-        toast.error('فشل في إعادة تعيين الإعدادات');
-      }
+  const [askReset, setAskReset] = useState(false);
+  const handleResetConfig = () => setAskReset(true);
+  const confirmReset = async () => {
+    setAskReset(false);
+    const success = await resetConfig();
+    if (success) {
+      toast.success('تم إعادة تعيين الإعدادات بنجاح');
+    } else {
+      toast.error('فشل في إعادة تعيين الإعدادات');
     }
   };
 
@@ -117,24 +119,24 @@ export default function AppConfigPage() {
 
   if (loading) {
     return (
-      <Layout>
+      <>
         <div className="flex items-center justify-center h-64">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500"></div>
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
         </div>
-      </Layout>
+      </>
     );
   }
 
   if (error) {
     return (
-      <Layout>
+      <>
         <div className="flex items-center justify-center h-64">
           <div className="text-center">
-            <AlertCircle className="w-12 h-12 mx-auto mb-4 text-red-500" />
-            <p className="text-gray-600 mb-4">خطأ في تحميل الإعدادات: {error}</p>
+            <AlertCircle className={`w-12 h-12 mx-auto mb-4 ${error === 'web' ? 'text-gray-400' : 'text-red-500'}`} />
+            <p className="text-gray-600 mb-4">{error === 'web' ? 'إعدادات التطبيق متاحة في نسخة سطح المكتب فقط.' : `تعذر تحميل الإعدادات: ${error}`}</p>
           </div>
         </div>
-      </Layout>
+      </>
     );
   }
 
@@ -143,15 +145,10 @@ export default function AppConfigPage() {
   }
 
   return (
-    <Layout>
+    <>
       <div className="w-full space-y-6">
         {/* Header */}
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">إعدادات التطبيق</h1>
-            <p className="text-gray-600 mt-1">إدارة إعدادات الأجهزة والواجهة</p>
-          </div>
-        </div>
+        <PageHeader title="إعدادات التطبيق" subtitle="إدارة إعدادات الأجهزة والواجهة" />
 
         {/* UI Configuration */}
         <Card>
@@ -207,7 +204,7 @@ export default function AppConfigPage() {
           <div className="flex flex-wrap gap-3">
             <Button
               onClick={handleExportConfig}
-              className="bg-blue-600 hover:bg-blue-700"
+              className="bg-primary-600 hover:bg-primary-700"
             >
               <Download className="w-4 h-4 ml-2" />
               تصدير الإعدادات
@@ -418,6 +415,15 @@ export default function AppConfigPage() {
           </div>
         </Card>
       </div>
-    </Layout>
+      <ConfirmDialog
+        isOpen={askReset}
+        onClose={() => setAskReset(false)}
+        onConfirm={confirmReset}
+        title="إعادة تعيين الإعدادات"
+        message="تعود كل إعدادات التطبيق لقيمها الافتراضية."
+        confirmText="إعادة التعيين"
+        type="warning"
+      />
+    </>
   );
 }

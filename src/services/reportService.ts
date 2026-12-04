@@ -104,6 +104,8 @@ type Cat = { id: string; name: string } | null;
 
 export interface StockValuation {
   asOf: string;
+  /** the one warehouse it looks at (null = all) */
+  warehouse?: { id: string; name: string } | null;
   totals: { products: number; costValue: number; saleValue: number; profit: number; margin: number | null; outOfStock: number; noCost: number };
   categories: { id: string; name: string; products: number; costValue: number; saleValue: number; profit: number; share: number }[];
   rows: { id: string; name: string; sku: string; unit: string | null; category: Cat; stock: number; cost: number; price: number; costValue: number; saleValue: number; profit: number; noCost: boolean; noPrice: boolean }[];
@@ -113,6 +115,7 @@ export interface StockValuation {
 export type SlowBucket = 'd30_60' | 'd60_90' | 'd90_180' | 'd180plus';
 export interface SlowMoving {
   asOf: string;
+  warehouse?: { id: string; name: string } | null;
   days: number;
   totals: { products: number; costValue: number; neverSold: number; share: number; stockValue: number };
   buckets: Record<SlowBucket, { count: number; costValue: number }>;
@@ -133,6 +136,9 @@ export interface ReorderItem {
   suggested: number;
   inPacks?: { name: string; factor: number; count: number };
   cost: number;
+  /** selling price, to fill a purchase invoice from this list */
+  price: number;
+  allowDecimalQty: boolean;
   lastSupplier: { id: number; name: string } | null;
   lastCost: number | null;
   lastPurchaseAt: string | null;
@@ -141,6 +147,7 @@ export interface ReorderItem {
 }
 export interface Reorder {
   asOf: string;
+  warehouse?: { id: string; name: string } | null;
   coverDays: number;
   totals: { products: number; out: number; urgent: number; estimatedCost: number; suppliers: number };
   groups: { supplier: { id: number; name: string; phone: string | null } | null; items: ReorderItem[]; total: number }[];
@@ -166,18 +173,42 @@ export interface SalesByCashier {
   }[];
 }
 
+/** Sales, cost and profit per product category (after the invoice discount, less returns) */
+export interface CategorySalesRow {
+  category: { id: string; name: string } | null;
+  invoices: number;
+  qty: number;
+  sales: number;
+  returns: number;
+  netSales: number;
+  cost: number;
+  profit: number;
+  margin: number;
+  share: number;
+}
+export interface CategorySales {
+  startDate: string;
+  endDate: string;
+  rows: CategorySalesRow[];
+  totals: { sales: number; returns: number; netSales: number; cost: number; profit: number; margin: number };
+}
+
 export const reportService = {
   /** one shop day (yyyy-MM-dd, Cairo) */
-  async stockValuation(companyId: number): Promise<StockValuation> {
-    const res: any = await apiClient.get('/report/stock-valuation', { params: { companyId } });
+  async stockValuation(companyId: number, warehouseId?: string): Promise<StockValuation> {
+    const res: any = await apiClient.get('/report/stock-valuation', { params: { companyId, warehouseId: warehouseId || undefined } });
     return res?.data?.data ?? res?.data;
   },
-  async slowMoving(companyId: number, days: number): Promise<SlowMoving> {
-    const res: any = await apiClient.get('/report/slow-moving', { params: { companyId, days } });
+  async slowMoving(companyId: number, days: number, warehouseId?: string): Promise<SlowMoving> {
+    const res: any = await apiClient.get('/report/slow-moving', { params: { companyId, days, warehouseId: warehouseId || undefined } });
     return res?.data?.data ?? res?.data;
   },
-  async reorder(companyId: number, coverDays: number): Promise<Reorder> {
-    const res: any = await apiClient.get('/report/reorder', { params: { companyId, coverDays } });
+  async reorder(companyId: number, coverDays: number, warehouseId?: string): Promise<Reorder> {
+    const res: any = await apiClient.get('/report/reorder', { params: { companyId, coverDays, warehouseId: warehouseId || undefined } });
+    return res?.data?.data ?? res?.data;
+  },
+  async categorySales(companyId: number, startDate: string, endDate: string): Promise<CategorySales> {
+    const res: any = await apiClient.get('/report/category-sales', { params: { companyId, startDate, endDate } });
     return res?.data?.data ?? res?.data;
   },
   async salesByCashier(companyId: number, startDate: string, endDate: string): Promise<SalesByCashier> {

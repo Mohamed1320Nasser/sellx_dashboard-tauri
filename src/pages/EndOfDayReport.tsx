@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { PageHeader } from '../components/ui';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -17,8 +18,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { Layout } from '../components/layout';
-import { HeaderAction } from '../components/common/HeaderAction';
+import { HeaderAction } from '../components/ui/HeaderAction';
 import { methodOf } from '../components/payments/paymentLabels';
 import { formatCurrency, formatNumber } from '../utils';
 import { useSessionAuthStore } from '../stores/sessionAuthStore';
@@ -131,14 +131,10 @@ const EndOfDayReport: React.FC = () => {
   };
 
   return (
-    <Layout>
+    <>
       <div className="w-full space-y-5">
         {/* Header: title + the day navigator */}
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">تقرير نهاية اليوم</h1>
-            <p className="mt-1 text-sm text-gray-600">{dayLabel(day)} · المبيعات وحركة الأموال والأدراج</p>
-          </div>
+        <PageHeader title="تقرير نهاية اليوم" subtitle={<>{dayLabel(day)} · المبيعات وحركة الأموال والأدراج</>}>
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex h-9 items-center overflow-hidden rounded-lg border border-gray-200 bg-white">
               <button type="button" onClick={() => setDay(shiftDay(day, -1))} className="flex h-full w-9 items-center justify-center text-gray-500 hover:bg-gray-50" title="اليوم السابق" aria-label="اليوم السابق">
@@ -161,7 +157,7 @@ const EndOfDayReport: React.FC = () => {
             {day !== today && <HeaderAction icon={CalendarDays} label="اليوم" onClick={() => setDay(today)} />}
             <HeaderAction icon={Printer} label="طباعة" tone="primary" onClick={print} busy={printing} disabled={!r} />
           </div>
-        </div>
+        </PageHeader>
 
         {error ? (
           <div className={`${card} flex items-center gap-2 p-5 text-sm text-red-700`}>
@@ -199,7 +195,7 @@ const EndOfDayReport: React.FC = () => {
                 {/* Money by method */}
                 <Section icon={Coins} title="حركة الأموال حسب طريقة الدفع" note="ما دخل وما خرج فعلياً في هذا اليوم">
                   <div className="overflow-x-auto">
-                    <table className="w-full min-w-[34rem] text-sm">
+                    <table className="rtable w-full min-w-[34rem] text-sm">
                       <thead className="bg-gray-50 text-xs text-gray-500">
                         <tr>
                           <th className="px-5 py-2.5 text-right font-medium">الطريقة</th>
@@ -353,7 +349,7 @@ const EndOfDayReport: React.FC = () => {
                     <p className="px-5 py-6 text-center text-sm text-gray-400">لم يُبع شيء</p>
                   ) : (
                     <div className="max-h-[28rem] overflow-y-auto">
-                      <table className="w-full text-sm">
+                      <table className="rtable w-full text-sm">
                         <thead className="sticky top-0 bg-gray-50 text-xs text-gray-500">
                           <tr>
                             <th className="px-5 py-2.5 text-right font-medium">الصنف</th>
@@ -389,7 +385,7 @@ const EndOfDayReport: React.FC = () => {
           </>
         )}
       </div>
-    </Layout>
+    </>
   );
 };
 

@@ -53,6 +53,7 @@ export const useCreateSale = () => {
       queryClient.invalidateQueries({ queryKey: ["sales"] });
       queryClient.invalidateQueries({ queryKey: ["dashboard-summary"] });
       queryClient.invalidateQueries({ queryKey: ["products"] });
+      for (const key of ["warehouses", "warehouse-stock", "product-stocks"]) queryClient.invalidateQueries({ queryKey: [key] });
       invalidateCustomerData(queryClient);
       toast.success("تم إنشاء عملية البيع بنجاح");
     },
@@ -94,6 +95,7 @@ export const useDeleteSale = () => {
       queryClient.invalidateQueries({ queryKey: ["sales"] });
       queryClient.invalidateQueries({ queryKey: ["dashboard-summary"] });
       queryClient.invalidateQueries({ queryKey: ["products"] });
+      for (const key of ["warehouses", "warehouse-stock", "product-stocks"]) queryClient.invalidateQueries({ queryKey: [key] });
       invalidateCustomerData(queryClient);
       toast.success("تم حذف عملية البيع بنجاح");
     },

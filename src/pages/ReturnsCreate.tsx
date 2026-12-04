@@ -3,7 +3,6 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   AlertTriangle, ArrowLeft, Save, X, RotateCcw, Plus, Minus, Search, Package, Loader2, FileText, Info,
 } from "lucide-react";
-import { Layout } from "../components/layout";
 import { Button, Input, Card, Badge } from "../components/ui";
 import { useSessionAuthStore } from "../stores/sessionAuthStore";
 import { useCreateReturn } from "../hooks/api/useReturns";
@@ -15,7 +14,7 @@ import { useQuery } from "@tanstack/react-query";
 import { saleService } from "../services/saleService";
 import QtyInput from "../components/ui/QtyInput";
 import { addQty, allowsDecimal, cartCountLabel, formatQty, qtyTimes, subQty, sumQty, toQty, unitOf } from "../utils/quantity";
-import { METHOD } from "../components/payments/paymentLabels";
+import { METHOD, DRAWER_METHODS } from "../components/payments/paymentLabels";
 import type { PaymentMethodCode } from "../services/paymentService";
 import { salePaymentLabel } from "../utils/paymentMethods";
 import { CONDITIONS, defaultRefundMethod, isUnsellable, type ItemCondition } from "../components/returns/returnLabels";
@@ -281,7 +280,7 @@ const ReturnsCreate: React.FC = () => {
   };
 
   return (
-    <Layout>
+    <>
       <div className="w-full space-y-6">
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -389,7 +388,7 @@ const ReturnsCreate: React.FC = () => {
                       <div>
                         <span className="mb-1 block text-sm font-medium text-gray-700">طريقة رد المبلغ</span>
                         <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="طريقة رد المبلغ">
-                          {(Object.keys(METHOD) as PaymentMethodCode[]).map((code) => {
+                          {DRAWER_METHODS.map((code) => {
                             const m = METHOD[code];
                             const Icon = m.icon;
                             const on = refundMethod === code;
@@ -615,7 +614,7 @@ const ReturnsCreate: React.FC = () => {
           </div>
         </Card>
       </div>
-    </Layout>
+    </>
   );
 };
 

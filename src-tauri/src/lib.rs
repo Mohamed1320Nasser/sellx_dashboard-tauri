@@ -1,4 +1,5 @@
 
+mod auth_secret;
 mod config;
 mod network;
 mod offline;
@@ -1185,6 +1186,10 @@ pub fn run() {
         )
         // ── Commands ───────────────────────────────────────
         .invoke_handler(tauri::generate_handler![
+            // Sign-in renewal token in the OS key store
+            auth_secret::auth_secret_get,
+            auth_secret::auth_secret_set,
+            auth_secret::auth_secret_clear,
             // Config
             config::get_config,
             config::set_config,
@@ -1218,6 +1223,9 @@ pub fn run() {
             offline::offline_backup_list,
             offline::offline_backup_restore,
             offline::offline_set_mirror,
+            offline::offline_key_state,
+            offline::offline_key_export,
+            offline::offline_key_restore,
             // Printer (Sultana's simplified commands)
             list_printers,
             print_receipt,

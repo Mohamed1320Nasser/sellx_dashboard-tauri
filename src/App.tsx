@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo, useCallback } from 'react';
+import React, { useEffect, useState, useMemo, useCallback, lazy, Suspense } from 'react';
 import { BrowserRouter, HashRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
@@ -12,6 +12,8 @@ import { initializeAppApi } from './shared/api/init';
 import { getBaseURL, resetApiConfig } from './shared/api/config';
 import { useNetworkStatus } from './hooks/useNetworkStatus';
 import ErrorBoundary from './components/ErrorBoundary';
+import { NotFoundState } from './components/common/PageStates';
+import { Layout } from './components/layout';
 import ScrollToTop from './components/common/ScrollToTop';
 import { isTauri } from './services/tauriBridge';
 import './utils/clearOldAuth'; // Clear old localStorage auth
@@ -23,69 +25,76 @@ import ResetPassword from './pages/ResetPassword';
 import SessionDemo from './pages/SessionDemo';
 import Dashboard from './pages/Dashboard';
 import AppConfig from './pages/Settings/AppConfig';
-import Categories from './pages/Categories';
-import Products from './pages/Products';
-import ProductDetails from './pages/ProductDetails';
-import ProductEdit from './pages/ProductEdit';
-import ProductCreate from './pages/ProductCreate';
-import UserManagement from './pages/UserManagement';
-import Suppliers from './pages/Suppliers';
-import Clients from './pages/Clients';
-import Sales from './pages/Sales';
+const Categories = lazy(() => import('./pages/Categories'));
+const Products = lazy(() => import('./pages/Products'));
+const ProductDetails = lazy(() => import('./pages/ProductDetails'));
+const ProductEdit = lazy(() => import('./pages/ProductEdit'));
+const ProductCreate = lazy(() => import('./pages/ProductCreate'));
+const UserManagement = lazy(() => import('./pages/UserManagement'));
+const Suppliers = lazy(() => import('./pages/Suppliers'));
+const Clients = lazy(() => import('./pages/Clients'));
+const Sales = lazy(() => import('./pages/Sales'));
 import SalesCreate from './pages/SalesCreate';
-import SalesDetails from './pages/SalesDetails';
-import Purchases from './pages/Purchases';
-import PurchasesCreate from './pages/PurchasesCreate';
-import PurchaseEdit from './pages/PurchaseEdit';
-import SupplierStatement from './pages/SupplierStatement';
-import PurchasesDetails from './pages/PurchasesDetails';
-import Payments from './pages/Payments';
-import PaymentCreate from './pages/PaymentCreate';
-import PaymentDetails from './pages/PaymentDetails';
-import StockMovements from './pages/StockMovements';
-import Stocktakes from './pages/Stocktakes';
-import PriceLists from './pages/PriceLists';
-import StocktakeDetails from './pages/StocktakeDetails';
-import FinancialReports from './pages/FinancialReports';
-import CategoryReport from './pages/CategoryReport';
-import CustomerStatement from './pages/CustomerStatement';
-import Analytics from './pages/Analytics';
-import Quotes from './pages/Quotes';
-import QuoteCreate from './pages/QuoteCreate';
-import QuoteEdit from './pages/QuoteEdit';
-import QuoteView from './pages/QuoteView';
-import Returns from './pages/Returns';
-import SupplierReturns from "./pages/SupplierReturns";
-import ReturnsCreate from './pages/ReturnsCreate';
-import ReturnsDetails from './pages/ReturnsDetails';
-import Absences from './pages/Absences';
-import Salaries from './pages/Salaries';
-import SalaryCreate from './pages/SalaryCreate';
-import SalaryEdit from './pages/SalaryEdit';
-import SalaryDetails from './pages/SalaryDetails';
-import SalaryPay from './pages/SalaryPay';
-import CashRegisters from './pages/CashRegisters';
+const SalesDetails = lazy(() => import('./pages/SalesDetails'));
+const Purchases = lazy(() => import('./pages/Purchases'));
+const PurchasesCreate = lazy(() => import('./pages/PurchasesCreate'));
+const PurchaseEdit = lazy(() => import('./pages/PurchaseEdit'));
+const SupplierStatement = lazy(() => import('./pages/SupplierStatement'));
+const PurchasesDetails = lazy(() => import('./pages/PurchasesDetails'));
+const Payments = lazy(() => import('./pages/Payments'));
+const PaymentCreate = lazy(() => import('./pages/PaymentCreate'));
+const PaymentDetails = lazy(() => import('./pages/PaymentDetails'));
+const StockMovements = lazy(() => import('./pages/StockMovements'));
+const Stocktakes = lazy(() => import('./pages/Stocktakes'));
+const Warehouses = lazy(() => import('./pages/Warehouses'));
+const Treasury = lazy(() => import('./pages/Treasury'));
+const Cheques = lazy(() => import('./pages/Cheques'));
+const Commissions = lazy(() => import('./pages/Commissions'));
+const ReportBuilder = lazy(() => import('./pages/ReportBuilder'));
+const PriceLists = lazy(() => import('./pages/PriceLists'));
+const StocktakeDetails = lazy(() => import('./pages/StocktakeDetails'));
+const FinancialReports = lazy(() => import('./pages/FinancialReports'));
+const CategoryReport = lazy(() => import('./pages/CategoryReport'));
+const CustomerStatement = lazy(() => import('./pages/CustomerStatement'));
+const Analytics = lazy(() => import('./pages/Analytics'));
+const Quotes = lazy(() => import('./pages/Quotes'));
+const QuoteCreate = lazy(() => import('./pages/QuoteCreate'));
+const QuoteEdit = lazy(() => import('./pages/QuoteEdit'));
+const QuoteView = lazy(() => import('./pages/QuoteView'));
+const Returns = lazy(() => import('./pages/Returns'));
+const SupplierReturns = lazy(() => import("./pages/SupplierReturns"));
+const ReturnsCreate = lazy(() => import('./pages/ReturnsCreate'));
+const ReturnsDetails = lazy(() => import('./pages/ReturnsDetails'));
+const Absences = lazy(() => import('./pages/Absences'));
+const Salaries = lazy(() => import('./pages/Salaries'));
+const SalaryCreate = lazy(() => import('./pages/SalaryCreate'));
+const SalaryEdit = lazy(() => import('./pages/SalaryEdit'));
+const SalaryDetails = lazy(() => import('./pages/SalaryDetails'));
+const SalaryPay = lazy(() => import('./pages/SalaryPay'));
+const CashRegisters = lazy(() => import('./pages/CashRegisters'));
 import Shifts from './pages/Shifts';
 import PrinterSettings from './pages/Settings/PrinterSettings';
-import CompanySettings from './pages/Settings/CompanySettings';
-import AuditLog from './pages/AuditLog';
-import Versions from './pages/Versions';
-import Reports from './pages/Reports';
-import EndOfDayReport from './pages/EndOfDayReport';
-import AgingReport from './pages/AgingReport';
-import SalesByCashierReport from './pages/SalesByCashierReport';
-import StockValuationReport from './pages/StockValuationReport';
-import SlowMovingReport from './pages/SlowMovingReport';
-import ReorderReport from './pages/ReorderReport';
-import TaxSettings from './pages/Settings/TaxSettings';
+const CompanySettings = lazy(() => import('./pages/Settings/CompanySettings'));
+const AuditLog = lazy(() => import('./pages/AuditLog'));
+const Versions = lazy(() => import('./pages/Versions'));
+const Reports = lazy(() => import('./pages/Reports'));
+const EndOfDayReport = lazy(() => import('./pages/EndOfDayReport'));
+const AgingReport = lazy(() => import('./pages/AgingReport'));
+const SalesByCashierReport = lazy(() => import('./pages/SalesByCashierReport'));
+const StockValuationReport = lazy(() => import('./pages/StockValuationReport'));
+const SlowMovingReport = lazy(() => import('./pages/SlowMovingReport'));
+const ExpiryReport = lazy(() => import('./pages/ExpiryReport'));
+const ReorderReport = lazy(() => import('./pages/ReorderReport'));
+const Alerts = lazy(() => import('./pages/Alerts'));
+const TaxSettings = lazy(() => import('./pages/Settings/TaxSettings'));
 import NoInternetPage from './pages/NoInternetPage';
 import OfflineSettings from './pages/Settings/OfflineSettings';
 import { canWorkOffline, startOffline, useOfflineStore } from './offline/runtime';
-import Expenses from './pages/Expenses';
-import ExpenseCreate from './pages/ExpenseCreate';
-import ExpenseEdit from './pages/ExpenseEdit';
-import ExpenseDetails from './pages/ExpenseDetails';
-import ExpenseCategories from './pages/ExpenseCategories';
+const Expenses = lazy(() => import('./pages/Expenses'));
+const ExpenseCreate = lazy(() => import('./pages/ExpenseCreate'));
+const ExpenseEdit = lazy(() => import('./pages/ExpenseEdit'));
+const ExpenseDetails = lazy(() => import('./pages/ExpenseDetails'));
+const ExpenseCategories = lazy(() => import('./pages/ExpenseCategories'));
 
 const App: React.FC = () => {
     const isAuthenticated = useSessionAuthStore((state) => state.isAuthenticated);
@@ -104,7 +113,6 @@ const App: React.FC = () => {
 
     // Handle going online - hide offline page
     const handleOnline = useCallback(() => {
-        console.log('[APP] Network restored - hiding offline page');
         setShowOfflinePage(false);
     }, []);
 
@@ -112,7 +120,6 @@ const App: React.FC = () => {
     useEffect(() => {
         // Only show offline page in desktop app
         if (isTauri && !isOnline && !offlineReady) {
-            console.log('[APP] Network lost - showing offline page');
             setShowOfflinePage(true);
         } else if ((isOnline || offlineReady) && showOfflinePage) {
             // Auto-hide when back online
@@ -125,19 +132,15 @@ const App: React.FC = () => {
     const useHashRouter = useMemo(() => {
         const isFileProtocol = typeof window !== 'undefined' && window.location.protocol === 'file:';
         const shouldUseHash = isFileProtocol || isTauri;
-        console.log('[APP] Router selection:', { isFileProtocol, isTauri, shouldUseHash, protocol: window?.location?.protocol });
         return shouldUseHash;
     }, []);
     const Router = useHashRouter ? HashRouter : BrowserRouter;
 
     // Auto-load printer config when company changes
     const company = useSessionAuthStore(state => state.company);
-    const printerConfig = usePrinterConfigStore();
-
     useEffect(() => {
         if (company?.companyId && isTauri) {
-            console.log('[APP] Company changed, loading printer config for:', company.companyId);
-            printerConfig.loadConfig(company.companyId).catch(err => {
+            usePrinterConfigStore.getState().loadConfig(company.companyId).catch(err => {
                 console.error('[APP] Failed to load printer config:', err);
             });
         }
@@ -145,21 +148,14 @@ const App: React.FC = () => {
 
     useEffect(() => {
         if (!isInitialized) {
-            console.log('[APP] Starting initialization...');
-            console.log('[APP] Platform:', isTauri ? 'DESKTOP (Tauri)' : 'WEB');
-            console.log('[APP] isTauri:', isTauri);
-            console.log('[APP] VITE_TARGET:', import.meta.env.VITE_TARGET);
-            console.log('[APP] API Base URL:', getBaseURL());
 
             // Add debug function to reset config if needed
             if (import.meta.env.DEV) {
               (window as any).resetApiConfig = resetApiConfig;
               (window as any).forceCorrectUrl = async () => {
-                console.log('[APP] Forcing correct URL: http://localhost:3000');
                 await resetApiConfig();
                 window.location.reload();
               };
-              console.log('[APP] Debug: resetApiConfig() and forceCorrectUrl() available in console');
             }
             
             initialize();
@@ -177,58 +173,6 @@ const App: React.FC = () => {
                 // Continue anyway - web can work without Electron config
             });
 
-            // Auto-load printer configuration on startup (desktop only)
-            if (isTauri && (window as any).printerAPI) {
-                const loadPrinterConfig = async () => {
-                    try {
-                        const authStore = useSessionAuthStore.getState();
-                        const printerStore = usePrinterConfigStore.getState();
-
-                        // Check if we have a company logged in
-                        if (authStore.company?.companyId) {
-                            console.log('[APP] Auto-loading printer config for company:', authStore.company.companyId);
-
-                            // Load config from backend first
-                            await printerStore.loadConfig(authStore.company.companyId);
-
-                            // Now get the loaded config
-                            const printerConfig = usePrinterConfigStore.getState();
-
-                            // Only set config if it's actually configured
-                            if (printerConfig.printerName || printerConfig.ipAddress) {
-                                console.log('[APP] Printer config loaded (stored in Zustand, no need to set in Tauri)');
-                                // NOTE: printerAPI.setConfig() is obsolete - config is read from store when printing
-                                /*await (window as any).printerAPI.setConfig({
-                                    printerName: printerConfig.printerName,
-                                    connectionType: printerConfig.connectionType,
-                                    ipAddress: printerConfig.ipAddress,
-                                    port: printerConfig.port,
-                                    paperWidth: printerConfig.paperWidth,
-                                    marginTop: printerConfig.marginTop,
-                                    marginBottom: printerConfig.marginBottom,
-                                    showCompanyLogo: printerConfig.showCompanyLogo,
-                                    showOrderId: printerConfig.showOrderId,
-                                    showTaxBreakdown: printerConfig.showTaxBreakdown,
-                                    showQrCode: printerConfig.showQrCode,
-                                    headerText: printerConfig.headerText,
-                                    footerText: printerConfig.footerText,
-                                    autoCut: printerConfig.autoCut,
-                                });*/
-                                console.log('[APP] ✓ Printer config loaded successfully');
-                            } else {
-                                console.log('[APP] No printer configured yet - please configure in Settings');
-                            }
-                        } else {
-                            console.log('[APP] No company logged in yet - skipping printer config');
-                        }
-                    } catch (error) {
-                        console.error('[APP] Failed to auto-load printer config:', error);
-                    }
-                };
-
-                // Wait a bit for auth to be ready
-                setTimeout(loadPrinterConfig, 1000);
-            }
 
             setIsInitialized(true);
         }
@@ -252,9 +196,10 @@ const App: React.FC = () => {
     return (
         <ErrorBoundary>
             <QueryClientProvider client={queryClient}>
-                <Router>
+                <Router future={{ v7_startTransition: true }}>
                     <ScrollToTop />
                     <div className="App w-full h-full">
+                    <Suspense fallback={<div className="flex min-h-screen items-center justify-center"><div className="h-10 w-10 animate-spin rounded-full border-b-2 border-primary-600" /></div>}>
                     <Routes>
                         <Route 
                             path="/login" 
@@ -298,11 +243,13 @@ const App: React.FC = () => {
                                 isLoading || !isInitialized ? (
                                     <div className="flex items-center justify-center min-h-screen">
                                         <div className="text-center">
-                                            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
+                                            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600 mx-auto"></div>
                                             <p className="mt-4 text-gray-600">جاري التحميل...</p>
                                         </div>
                                     </div>
                                 ) : isAuthenticated ? (
+                                    // one layout for every signed-in page: the sidebar and header stay mounted between pages
+                                    <Layout>
                                     <Routes>
                                         <Route path="/" element={<Dashboard />} />
                                         <Route path="/categories" element={<Categories />} />
@@ -329,6 +276,11 @@ const App: React.FC = () => {
                                         <Route path="/payments/:id/edit" element={<PaymentCreate />} />
                                         <Route path="/stock-movements" element={<StockMovements />} />
                                         <Route path="/stocktakes" element={<Stocktakes />} />
+                                        <Route path="/warehouses" element={<Warehouses />} />
+                                        <Route path="/treasury" element={<Treasury />} />
+                                        <Route path="/cheques" element={<Cheques />} />
+                                        <Route path="/commissions" element={<Commissions />} />
+                                        <Route path="/reports/builder" element={<ReportBuilder />} />
                                         <Route path="/price-lists" element={<PriceLists />} />
                                         <Route path="/stocktakes/:id" element={<StocktakeDetails />} />
                                         <Route path="/reports" element={<Reports />} />
@@ -338,7 +290,9 @@ const App: React.FC = () => {
                                         <Route path="/reports/sales-by-cashier" element={<SalesByCashierReport />} />
                                         <Route path="/reports/stock-valuation" element={<StockValuationReport />} />
                                         <Route path="/reports/slow-moving" element={<SlowMovingReport />} />
+                                        <Route path="/reports/expiry" element={<ExpiryReport />} />
                                         <Route path="/reports/reorder" element={<ReorderReport />} />
+                                        <Route path="/alerts" element={<Alerts />} />
                                         <Route path="/financial-reports" element={<FinancialReports />} />
                                         <Route path="/category-report" element={<CategoryReport />} />
                                         <Route path="/analytics" element={<Analytics />} />
@@ -369,13 +323,16 @@ const App: React.FC = () => {
                                         <Route path="/expenses/:id" element={<ExpenseDetails />} />
                                         <Route path="/expenses/:id/edit" element={<ExpenseEdit />} />
                                         <Route path="/expense-categories" element={<ExpenseCategories />} />
+                                        <Route path="*" element={<NotFoundState />} />
                                     </Routes>
+                                    </Layout>
                                 ) : (
                                     <Navigate to="/login" replace />
                                 )
                             }
                         />
                     </Routes>
+                    </Suspense>
 
                     <PrinterModePrompt />
 

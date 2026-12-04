@@ -39,7 +39,7 @@ export const RevealButton: React.FC<{ shown: boolean; onToggle: () => void; what
       title={label}
       aria-label={label}
       aria-pressed={shown}
-      className={`inline-flex items-center gap-1 rounded-md p-1 text-gray-500 hover:bg-gray-100 hover:text-gray-800 ${className}`}
+      className={`-m-1 inline-flex items-center gap-1 rounded-md p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-800 ${className}`}
     >
       <Icon className="h-4 w-4" />
       {withText && <span className="text-xs font-medium">{label}</span>}

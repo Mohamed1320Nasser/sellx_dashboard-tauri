@@ -1,126 +1,80 @@
-import React from 'react';
-import { AlertTriangle, X, Check } from 'lucide-react';
+import React, { useId } from 'react';
+import { AlertTriangle, Info, X } from 'lucide-react';
+import { useDialog } from './useDialog';
 
 interface ConfirmDialogProps {
   isOpen: boolean;
   onClose: () => void;
   onConfirm: () => void;
   title?: string;
-  message: string;
+  message: React.ReactNode;
   confirmText?: string;
   cancelText?: string;
   type?: 'danger' | 'warning' | 'info';
   isLoading?: boolean;
 }
 
+const TONES = {
+  danger: { icon: AlertTriangle, iconCls: 'bg-red-50 text-red-600', button: 'bg-red-600 hover:bg-red-700' },
+  warning: { icon: AlertTriangle, iconCls: 'bg-amber-50 text-amber-600', button: 'bg-amber-600 hover:bg-amber-700' },
+  info: { icon: Info, iconCls: 'bg-primary-50 text-primary-600', button: 'bg-primary-600 hover:bg-primary-700' },
+};
+
+/** "Are you sure?" before an action: Esc / backdrop / cancel close it, the safe button has focus */
 const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   isOpen,
   onClose,
   onConfirm,
-  title = "تأكيد العملية",
+  title = 'تأكيد العملية',
   message,
-  confirmText = "تأكيد",
-  cancelText = "إلغاء",
+  confirmText = 'تأكيد',
+  cancelText = 'إلغاء',
   type = 'danger',
   isLoading = false,
 }) => {
+  const titleId = useId();
+  const close = () => !isLoading && onClose();
+  const panelRef = useDialog<HTMLDivElement>(isOpen, close);
   if (!isOpen) return null;
-
-  const getTypeStyles = () => {
-    switch (type) {
-      case 'danger':
-        return {
-          icon: <AlertTriangle className="w-6 h-6 text-red-500" />,
-          confirmButton: "bg-red-600 hover:bg-red-700 text-white",
-          borderColor: "border-red-200",
-        };
-      case 'warning':
-        return {
-          icon: <AlertTriangle className="w-6 h-6 text-yellow-500" />,
-          confirmButton: "bg-yellow-600 hover:bg-yellow-700 text-white",
-          borderColor: "border-yellow-200",
-        };
-      case 'info':
-        return {
-          icon: <Check className="w-6 h-6 text-blue-500" />,
-          confirmButton: "bg-blue-600 hover:bg-blue-700 text-white",
-          borderColor: "border-blue-200",
-        };
-      default:
-        return {
-          icon: <AlertTriangle className="w-6 h-6 text-red-500" />,
-          confirmButton: "bg-red-600 hover:bg-red-700 text-white",
-          borderColor: "border-red-200",
-        };
-    }
-  };
-
-  const styles = getTypeStyles();
-
-  const handleBackdropClick = (e: React.MouseEvent) => {
-    if (e.target === e.currentTarget) {
-      onClose();
-    }
-  };
+  const tone = TONES[type] ?? TONES.danger;
+  const Icon = tone.icon;
 
   return (
-    <div 
-      className="fixed inset-0 z-50 flex items-center justify-center"
-      style={{ backgroundColor: 'rgba(0, 0, 0, 0.5)' }}
-      onClick={handleBackdropClick}
-    >
-      <div className="bg-white rounded-xl shadow-2xl max-w-md w-full mx-4 transform transition-all duration-300 ease-out scale-100">
-        {/* Header */}
-        <div className={`px-6 py-4 border-b ${styles.borderColor} rounded-t-xl`}>
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-3 space-x-reverse">
-              {styles.icon}
-              <h3 className="text-lg font-semibold text-gray-900">
-                {title}
-              </h3>
-            </div>
-            <button
-              onClick={onClose}
-              className="text-gray-400 hover:text-gray-600 transition-colors duration-200"
-              disabled={isLoading}
-            >
-              <X className="w-5 h-5" />
-            </button>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={e => e.target === e.currentTarget && close()}>
+      <div ref={panelRef} role="alertdialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="w-full max-w-md rounded-2xl bg-white shadow-xl outline-none">
+        <div className="flex items-start gap-3 px-6 pb-2 pt-5">
+          <span className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full ${tone.iconCls}`}>
+            <Icon className="h-5 w-5" />
+          </span>
+          <div className="min-w-0 flex-1 pt-1">
+            <h2 id={titleId} className="text-lg font-semibold text-gray-900">
+              {title}
+            </h2>
+            <div className="mt-2 text-sm leading-relaxed text-gray-700">{message}</div>
           </div>
+          <button type="button" onClick={close} disabled={isLoading} aria-label="إغلاق" className="rounded-lg p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600">
+            <X className="h-5 w-5" />
+          </button>
         </div>
-
-        {/* Content */}
-        <div className="px-6 py-4">
-          <p className="text-gray-700 text-right leading-relaxed">
-            {message}
-          </p>
-        </div>
-
-        {/* Footer */}
-        <div className="px-6 py-4 bg-gray-50 rounded-b-xl">
-          <div className="flex justify-end space-x-3 space-x-reverse">
-            <button
-              onClick={onClose}
-              disabled={isLoading}
-              className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {cancelText}
-            </button>
-            <button
-              onClick={onConfirm}
-              disabled={isLoading}
-              className={`px-4 py-2 text-sm font-medium rounded-lg focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed ${styles.confirmButton}`}
-            >
-              {isLoading ? (
-                <div className="flex items-center space-x-2 space-x-reverse">
-                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                  <span>جاري المعالجة...</span>
-                </div>
-              ) : (
-                confirmText
-              )}
-            </button>
-          </div>
+        <div className="flex justify-end gap-2 px-6 pb-5 pt-4">
+          <button
+            type="button"
+            data-autofocus
+            onClick={close}
+            disabled={isLoading}
+            className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 disabled:opacity-50"
+          >
+            {cancelText}
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            disabled={isLoading}
+            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 disabled:opacity-50 ${tone.button}`}
+          >
+            {isLoading && <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />}
+            {isLoading ? 'جاري المعالجة...' : confirmText}
+          </button>
         </div>
       </div>
     </div>
@@ -128,4 +82,3 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
 };
 
 export default ConfirmDialog;
-

@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
+import { PageHeader } from '../components/ui';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Download, Printer } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { Layout } from '../components/layout';
-import { HeaderAction } from '../components/common/HeaderAction';
+import { HeaderAction } from '../components/ui/HeaderAction';
 import { formatCurrency, formatNumber } from '../utils';
 import { exportReportToExcel } from '../utils/reportExport';
 import { useSessionAuthStore } from '../stores/sessionAuthStore';
@@ -11,25 +11,11 @@ import { printA4Document } from '../services/printService';
 import { loadA4Info } from '../components/reports/a4Report';
 import { salesByCashierA4Html } from '../components/reports/reportsA4Html';
 import { reportService, type SalesByCashier } from '../services/reportService';
-import { dayLabel, shiftDay, shopToday } from '../components/reports/reportDates';
-import { CARD } from '../components/productDetails/historyRange';
-import { Empty, LoadError, Loading, Th, Tile } from '../components/productDetails/HistoryParts';
+import { PeriodChoices, PeriodRange } from '../components/reports/PeriodPicker';
+import { usePeriod } from '../components/reports/usePeriod';
+import { CARD } from '../components/ui/historyRange';
+import { Empty, LoadError, Loading, Th, Tile } from '../components/ui/DataParts';
 
-type Preset = 'today' | 'yesterday' | '7' | 'month' | 'custom';
-const PRESETS: { id: Preset; label: string }[] = [
-  { id: 'today', label: 'اليوم' },
-  { id: 'yesterday', label: 'أمس' },
-  { id: '7', label: '7 أيام' },
-  { id: 'month', label: 'هذا الشهر' },
-  { id: 'custom', label: 'فترة' },
-];
-const rangeOf = (p: Exclude<Preset, 'custom'>): [string, string] => {
-  const today = shopToday();
-  if (p === 'today') return [today, today];
-  if (p === 'yesterday') return [shiftDay(today, -1), shiftDay(today, -1)];
-  if (p === '7') return [shiftDay(today, -6), today];
-  return [`${today.slice(0, 8)}01`, today];
-};
 /** a drawer difference in words: short, over or matching */
 const drawer = (n: number) => (n < 0 ? `عجز ${formatCurrency(-n)}` : n > 0 ? `زيادة ${formatCurrency(n)}` : 'مطابق');
 
@@ -38,11 +24,10 @@ const SalesByCashierReport: React.FC = () => {
   const { company } = useSessionAuthStore();
   const companyId = company?.companyId || company?.company?.id || 0;
   const companyName = (company as any)?.company?.name || (company as any)?.name;
-  const [preset, setPreset] = useState<Preset>('today');
-  const [range, setRange] = useState<[string, string]>(() => rangeOf('today'));
+  const period = usePeriod('today');
   const [exporting, setExporting] = useState(false);
-  const [from, to] = range;
-  const valid = !!from && !!to && from <= to;
+  const [from, to] = period.range;
+  const valid = period.valid;
 
   const { data, isLoading, error, isFetching } = useQuery<SalesByCashier>({
     queryKey: ['report', 'sales-by-cashier', companyId, from, to],
@@ -51,12 +36,7 @@ const SalesByCashierReport: React.FC = () => {
     placeholderData: keepPreviousData,
   });
 
-  const choose = (p: Preset) => {
-    setPreset(p);
-    if (p !== 'custom') setRange(rangeOf(p));
-  };
   const shifts = data?.cashiers.reduce((n, c) => n + c.shifts.count, 0) ?? 0;
-  const period = from === to ? dayLabel(from) : `${dayLabel(from)} – ${dayLabel(to)}`;
 
   const [printing, setPrinting] = useState(false);
   const handlePrint = async () => {
@@ -95,7 +75,7 @@ const SalesByCashierReport: React.FC = () => {
         {
           title: 'المبيعات حسب الكاشير',
           companyName,
-          subtitle: period,
+          subtitle: period.label,
           summary: [
             { label: 'المبيعات', value: formatCurrency(data.totals.sales), emphasis: true },
             { label: 'الفواتير', value: formatNumber(data.totals.invoices) },
@@ -111,49 +91,18 @@ const SalesByCashierReport: React.FC = () => {
     }
   };
 
-  const dateInput = 'h-9 rounded-lg border border-gray-200 bg-white px-2 text-sm outline-none focus:border-primary-400 focus:ring-1 focus:ring-primary-300';
-
   return (
-    <Layout>
+    <>
       <div className="w-full space-y-5">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">المبيعات حسب الكاشير</h1>
-            <p className="mt-1 text-sm text-gray-600">مبيعات كل كاشير وفواتيره وخصوماته ومرتجعاته وفروق درج ورديته.</p>
-          </div>
+        <PageHeader title="المبيعات حسب الكاشير" subtitle="مبيعات كل كاشير وفواتيره وخصوماته ومرتجعاته وفروق درج ورديته.">
           <div className="flex flex-wrap items-center gap-2">
-            <div role="radiogroup" aria-label="الفترة" className="flex h-9 overflow-hidden rounded-lg border border-gray-200 bg-white text-sm font-medium">
-              {PRESETS.map((p, i) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={preset === p.id}
-                  onClick={() => choose(p.id)}
-                  className={`px-2.5 sm:px-3 ${i > 0 ? 'border-r border-gray-200' : ''} ${preset === p.id ? 'bg-primary-600 text-white' : 'text-gray-600 hover:bg-gray-50'}`}
-                >
-                  {p.label}
-                </button>
-              ))}
-            </div>
+            <PeriodChoices period={period} />
             <HeaderAction icon={Printer} label="طباعة" onClick={handlePrint} busy={printing} disabled={!data?.cashiers.length} />
             <HeaderAction icon={Download} label="Excel" onClick={handleExport} busy={exporting} disabled={!data?.cashiers.length} />
           </div>
-        </div>
+        </PageHeader>
 
-        {preset === 'custom' && (
-          <div className={`${CARD} flex flex-wrap items-center gap-2 px-4 py-3 text-sm`}>
-            <label className="flex items-center gap-2 text-gray-600">
-              من
-              <input type="date" value={from} max={shopToday()} onChange={e => setRange([e.target.value, to])} className={dateInput} />
-            </label>
-            <label className="flex items-center gap-2 text-gray-600">
-              إلى
-              <input type="date" value={to} max={shopToday()} onChange={e => setRange([from, e.target.value])} className={dateInput} />
-            </label>
-            {!valid && <span className="text-xs font-medium text-red-600">تاريخ البداية بعد تاريخ النهاية</span>}
-          </div>
-        )}
+        <PeriodRange period={period} />
 
         {error ? (
           <LoadError />
@@ -162,7 +111,7 @@ const SalesByCashierReport: React.FC = () => {
         ) : (
           <div className={`space-y-5 ${isFetching ? 'opacity-70' : ''}`}>
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <Tile label="المبيعات" value={formatCurrency(data.totals.sales)} sub={`${formatNumber(data.totals.invoices)} فاتورة · ${period}`} />
+              <Tile label="المبيعات" value={formatCurrency(data.totals.sales)} sub={`${formatNumber(data.totals.invoices)} فاتورة · ${period.label}`} />
               <Tile label="الخصومات" value={formatCurrency(data.totals.discounts)} sub={data.totals.negotiated > 0 ? `+ ${formatCurrency(data.totals.negotiated)} تخفيض بالتفاوض` : 'على الفواتير'} />
               <Tile label="المرتجعات" value={formatCurrency(data.totals.returns)} tone={data.totals.returns > 0 ? 'warn' : 'default'} sub="مرتجعات مكتملة" />
               <Tile
@@ -182,7 +131,7 @@ const SalesByCashierReport: React.FC = () => {
                 <Empty text="لا توجد مبيعات في هذه الفترة" />
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[60rem] text-sm">
+                  <table className="rtable w-full min-w-[60rem] text-sm">
                     <thead className="bg-gray-50">
                       <tr>
                         <Th>الكاشير</Th>
@@ -263,7 +212,7 @@ const SalesByCashierReport: React.FC = () => {
           </div>
         )}
       </div>
-    </Layout>
+    </>
   );
 };
 

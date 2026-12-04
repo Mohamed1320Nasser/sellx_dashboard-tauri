@@ -1,7 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import {
-  AlarmClock,
   BarChart3,
   Calculator,
   ClipboardList,
@@ -12,9 +11,7 @@ import {
   ShoppingBasket,
   Users,
   Warehouse,
-  type LucideIcon,
-} from 'lucide-react';
-import { Layout } from '../components/layout';
+  type LucideIcon, Percent, SlidersHorizontal, CalendarClock } from 'lucide-react';
 import { usePermissionStore } from '../stores/permissionStore';
 
 interface ReportCard {
@@ -30,25 +27,37 @@ const GROUPS: { title: string; items: ReportCard[] }[] = [
     title: 'اليومية',
     items: [
       { title: 'تقرير نهاية اليوم', description: 'مبيعات اليوم، الداخل والخارج بكل طريقة دفع، الأدراج وفروقها، والأصناف المباعة. جاهز للطباعة.', icon: ClipboardList, to: '/reports/end-of-day', permission: 'canViewFinancialReports' },
+    ],
+  },
+  {
+    title: 'المبيعات والفريق',
+    items: [
+      { title: 'مبيعات وأرباح الفئات', description: 'كم باعت كل فئة وكم ربحت لأي فترة، بعد الخصم والمرتجعات.', icon: Folder, to: '/category-report', permission: 'canViewFinancialReports' },
       { title: 'المبيعات حسب الكاشير', description: 'مبيعات كل كاشير وفواتيره ومرتجعاته وفروق ورديته لأي فترة.', icon: Users, to: '/reports/sales-by-cashier', permission: 'canViewFinancialReports' },
+      { title: 'عمولات البائعين', description: 'عمولة كل بائع في الشهر بالنسب التي يحددها صاحب المحل، بعد الخصم والمرتجعات.', icon: Percent, to: '/commissions', permission: 'canViewFinancialReports' },
+      { title: 'التحليلات', description: 'اتجاه المبيعات عبر الأيام والشهور، وأفضل المنتجات والعملاء.', icon: BarChart3, to: '/analytics', permission: 'canViewAnalytics' },
     ],
   },
   {
     title: 'المالية',
     items: [
-      { title: 'التقارير المالية', description: 'قائمة الدخل حتى صافي الربح، وحركة النقد، وفواتير البيع للفترة.', icon: Calculator, to: '/financial-reports', permission: 'canViewFinancialReports' },
-      { title: 'أعمار ديون العملاء', description: 'من عليه فلوس، وكم مضى عليها: 0–30، 31–60، 61–90، أكثر من 90 يوم.', icon: Hourglass, to: '/reports/receivables-aging', permission: 'canViewFinancialReports' },
-      { title: 'أعمار مستحقات الموردين', description: 'ما علينا للموردين، والمتأخر منه حسب تاريخ الاستحقاق.', icon: AlarmClock, to: '/reports/payables-aging', permission: 'canViewFinancialReports' },
+      { title: 'التقارير المالية', description: 'قائمة الدخل حتى صافي الربح، والمحصّل والمستحق من فواتير الفترة.', icon: Calculator, to: '/financial-reports', permission: 'canViewFinancialReports' },
+      { title: 'أعمار الديون', description: 'ما على العملاء وما علينا للموردين، مقسماً حسب العمر والتأخير.', icon: Hourglass, to: '/reports/receivables-aging', permission: 'canViewFinancialReports' },
     ],
   },
   {
-    title: 'المبيعات والمخزون',
+    title: 'المخزون',
     items: [
-      { title: 'التحليلات', description: 'اتجاه المبيعات، أداء المنتجات، العملاء، والمخزون.', icon: BarChart3, to: '/analytics', permission: 'canViewAnalytics' },
-      { title: 'تقرير الفئات', description: 'المبيعات والربح لكل فئة منتجات.', icon: Folder, to: '/category-report', permission: 'canViewFinancialReports' },
-      { title: 'قيمة المخزون', description: 'قيمة البضاعة الموجودة بسعر التكلفة وبسعر البيع، لكل فئة.', icon: Warehouse, to: '/reports/stock-valuation', permission: 'canViewFinancialReports' },
+      { title: 'قيمة المخزون', description: 'قيمة البضاعة الموجودة بسعر التكلفة وبسعر البيع، لكل فئة ومخزن.', icon: Warehouse, to: '/reports/stock-valuation', permission: 'canViewFinancialReports' },
       { title: 'الأصناف الراكدة', description: 'أصناف لم تُبع منذ مدة، والفلوس المحبوسة فيها.', icon: PackageSearch, to: '/reports/slow-moving', permission: 'canViewFinancialReports' },
+      { title: 'الصلاحية', description: 'المنتهي وما ينتهي قريباً، بقيمته: بِع الأقرب أولاً وأرجع أو أعدم المنتهي.', icon: CalendarClock, to: '/reports/expiry', permission: 'canViewFinancialReports' },
       { title: 'تقرير إعادة الطلب', description: 'ماذا تشتري وكم، ومن أي مورد، حسب سرعة البيع والحد الأدنى.', icon: ShoppingBasket, to: '/reports/reorder', permission: 'canViewFinancialReports' },
+    ],
+  },
+  {
+    title: 'تقرير مخصص',
+    items: [
+      { title: 'منشئ التقارير', description: 'اختر المصدر والأعمدة والفترة والتجميع، واحفظ تقريرك ليفتح بضغطة.', icon: SlidersHorizontal, to: '/reports/builder', permission: 'canViewFinancialReports' },
     ],
   },
 ];
@@ -57,7 +66,7 @@ const GROUPS: { title: string; items: ReportCard[] }[] = [
 const Reports: React.FC = () => {
   const can = usePermissionStore(s => s.hasPermission);
   return (
-    <Layout>
+    <>
       <div className="w-full space-y-6">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold text-gray-900">
@@ -103,7 +112,7 @@ const Reports: React.FC = () => {
           );
         })}
       </div>
-    </Layout>
+    </>
   );
 };
 

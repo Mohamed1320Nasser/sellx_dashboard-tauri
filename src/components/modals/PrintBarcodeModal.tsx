@@ -7,9 +7,10 @@
  * - Uses printer settings from store
  */
 
+import { useDialog } from "../ui/useDialog";
 import React, { useState } from 'react';
 import { X, Printer, Plus, Minus } from 'lucide-react';
-import { Button, Card } from '../ui';
+import { Button } from '../ui';
 import { BarcodePreview } from '../barcode/BarcodePreview';
 import { usePrinterConfigStore } from '../../stores/printerConfigStore';
 
@@ -33,15 +34,14 @@ export function PrintBarcodeModal({
   const [quantity, setQuantity] = useState(1);
   const [isPrinting, setIsPrinting] = useState(false);
   const printerConfig = usePrinterConfigStore();
+  const panelRef = useDialog<HTMLDivElement>(isOpen, onClose);
 
   if (!isOpen) return null;
 
   const handlePrint = async () => {
     setIsPrinting(true);
     try {
-      console.log('🖨️ MODAL: Calling onPrint with quantity:', quantity);
       await onPrint(quantity);
-      console.log('✅ MODAL: Print completed successfully');
       onClose();
     } catch (error) {
       console.error('❌ MODAL: Print error:', error);
@@ -74,7 +74,7 @@ export function PrintBarcodeModal({
       />
 
       {/* Modal */}
-      <Card className="relative bg-white rounded-lg shadow-xl max-w-sm w-full mx-4 p-4">
+      <div ref={panelRef} role="dialog" aria-modal="true" tabIndex={-1} className="relative mx-4 w-full max-w-sm rounded-2xl bg-white p-4 shadow-xl outline-none">
         {/* Header */}
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-bold text-gray-900">طباعة باركود</h2>
@@ -157,7 +157,7 @@ export function PrintBarcodeModal({
             {isPrinting ? 'جاري الطباعة...' : `طباعة (${quantity})`}
           </Button>
         </div>
-      </Card>
+      </div>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import WarehousePicker from '../common/WarehousePicker';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -17,6 +18,7 @@ const stockMovementSchema = z.object({
     .refine(q => Math.abs(q * 1000 - Math.round(q * 1000)) < 1e-6, '3 أرقام عشرية بحد أقصى'),
   reason: z.string().optional(),
   reference: z.string().optional(),
+  warehouseId: z.string().optional(),
 });
 
 type StockMovementFormData = z.infer<typeof stockMovementSchema>;
@@ -51,13 +53,17 @@ const StockMovementForm: React.FC<StockMovementFormProps> = ({
       quantity: 1,
       reason: '',
       reference: stockMovement?.reference || '',
+      warehouseId: '',
     },
   });
 
   // Get products for dropdown
+  // with several warehouses: the stock shown and changed is the chosen warehouse's
+  const warehouseId = watch('warehouseId') || '';
   const { data: productsData, isLoading: productsLoading } = useProducts({
     companyId,
     limit: 1000, // Get all products
+    ...(warehouseId && { warehouseId }),
   });
 
   const products = (productsData as any)?.data?.list || [];
@@ -81,6 +87,7 @@ const StockMovementForm: React.FC<StockMovementFormProps> = ({
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+      <WarehousePicker value={warehouseId} onChange={(id) => setValue('warehouseId', id)} label="المخزن" />
       {/* Product Selection */}
       <Select
         label="المنتج"

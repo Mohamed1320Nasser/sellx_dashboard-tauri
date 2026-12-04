@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
+import { PageHeader } from '../components/ui';
+import { Link, useNavigate } from "react-router-dom";
 import { Plus, Edit, Trash2, Package, AlertTriangle, Eye, Printer, ShoppingCart, FolderInput } from "lucide-react";
-import { Layout } from "../components/layout";
 import { Button, DataTable, Badge, ConfirmDialog, Modal, Select } from "../components/ui";
 import type { Column, TableFilter } from "../components/ui/DataTable";
 import { PermissionGuard } from "../components/common/PermissionGuard";
@@ -21,6 +21,10 @@ import { ensurePrinterMode } from "../services/printerModeService";
 import { PrintBarcodeModal } from "../components/modals/PrintBarcodeModal";
 import toast from 'react-hot-toast';
 import { formatQty } from "../utils/quantity";
+import { useWarehouses } from "../hooks/api/useWarehouses";
+import { useAiStatus } from "../hooks/api/useAiStatus";
+import AiButton from "../components/ai/AiButton";
+import ProductImportModal from "../components/products/ProductImportModal";
 
 const Products: React.FC = () => {
   const navigate = useNavigate();
@@ -41,6 +45,12 @@ const Products: React.FC = () => {
   const [pageSize, setPageSize] = useState(10);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("");
+  // several warehouses: show one warehouse's stock ("" = the total)
+  const [warehouseId, setWarehouseId] = useState("");
+  const { active: warehouses, multi } = useWarehouses();
+  // "Add products with AI" (shown only when the AI add-on is on for this shop)
+  const { data: aiStatus } = useAiStatus(resolvedCompanyId);
+  const [importOpen, setImportOpen] = useState(false);
   // ?lowStock=1 (from the dashboard's stock alert) opens the list filtered
   const [showLowStock, setShowLowStock] = useState(() => new URLSearchParams(window.location.search).get('lowStock') === '1');
   const [showNoPrice, setShowNoPrice] = useState(false);
@@ -71,6 +81,7 @@ const Products: React.FC = () => {
     categoryId: selectedCategory || undefined,
     lowStock: showLowStock,
     noPrice: showNoPrice || undefined,
+    warehouseId: multi && warehouseId ? warehouseId : undefined,
   });
 
   const { data: categoriesData } = useCategories({
@@ -88,11 +99,13 @@ const Products: React.FC = () => {
       label: "اسم المنتج",
       render: (product: Product) => (
         <div className="flex items-center gap-4">
-          <div className="w-12 h-12 bg-gradient-to-br from-primary-500 to-primary-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-primary-500/30">
-            <Package className="w-6 h-6 text-white" />
+          <div className="w-10 h-10 flex-shrink-0 bg-primary-50 rounded-xl flex items-center justify-center">
+            <Package className="w-5 h-5 text-primary-600" />
           </div>
-          <div>
-            <p className="font-semibold text-gray-900">{product.name}</p>
+          <div className="min-w-0">
+            <Link to={`/products/${product.id}`} className="font-semibold text-gray-900 hover:text-primary-700 hover:underline">
+              {product.name}
+            </Link>
             <p className="text-sm text-gray-500">SKU: {product.sku}</p>
           </div>
         </div>
@@ -124,6 +137,9 @@ const Products: React.FC = () => {
               {formatQty(stock)}
             </span>
             {product.unit && <span className="text-xs text-gray-500">{product.unit}</span>}
+            {(product as any).totalStock !== undefined && (
+              <span className="text-xs text-gray-500">من {formatQty((product as any).totalStock)}</span>
+            )}
             {isLow && (
               <Badge variant="warning" dot>
                 <AlertTriangle className="w-3 h-3 ml-1 inline" />
@@ -198,6 +214,21 @@ const Products: React.FC = () => {
       value: selectedCategory,
       onChange: (value) => handleCategoryFilter(value as string),
     },
+    ...(multi
+      ? [
+          {
+            key: 'warehouse',
+            label: 'المخزن',
+            type: 'select' as const,
+            options: [{ value: "", label: "كل المخازن" }, ...warehouses.map((w) => ({ value: w.id, label: w.isDefault ? `${w.name} (الرئيسي)` : w.name }))],
+            value: warehouseId,
+            onChange: (value: unknown) => {
+              setWarehouseId(value as string);
+              setCurrentPage(1);
+            },
+          },
+        ]
+      : []),
     {
       key: 'lowStock',
       label: 'المخزون المنخفض',
@@ -218,12 +249,13 @@ const Products: React.FC = () => {
         setCurrentPage(1);
       },
     },
-  ], [categoryOptions, selectedCategory, showLowStock, showNoPrice, handleCategoryFilter]);
+  ], [categoryOptions, selectedCategory, showLowStock, showNoPrice, handleCategoryFilter, multi, warehouses, warehouseId]);
 
   const handleClearFilters = useCallback(() => {
     setSelectedCategory("");
     setShowLowStock(false);
     setShowNoPrice(false);
+    setWarehouseId("");
     setCurrentPage(1);
   }, []);
 
@@ -247,14 +279,12 @@ const Products: React.FC = () => {
     }
 
     try {
-      console.log('📦 PRODUCTS PAGE: Calling printBarcode...');
       await printBarcode({
         barcode: printModal.product.sku,
         productName: printModal.product.name,
         price: printModal.product.sellingPrice,
       }, quantity);
 
-      console.log('✅ PRODUCTS PAGE: Print successful');
       toast.success(`تم طباعة ${quantity} نسخة من الباركود بنجاح`);
     } catch (error: any) {
       console.error('❌ PRODUCTS PAGE: Print failed:', error);
@@ -273,7 +303,7 @@ const Products: React.FC = () => {
   // Clear selection whenever the page/filters change (current-page scope)
   useEffect(() => {
     setSelectedIds([]);
-  }, [currentPage, pageSize, searchTerm, selectedCategory, showLowStock, showNoPrice]);
+  }, [currentPage, pageSize, searchTerm, selectedCategory, showLowStock, showNoPrice, warehouseId]);
 
   const handleBulkDelete = async () => {
     if (!resolvedCompanyId || selectedIds.length === 0) return;
@@ -368,26 +398,22 @@ const Products: React.FC = () => {
   );
 
   return (
-    <Layout>
+    <>
       <div className="w-full space-y-6">
         {/* Header */}
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">إدارة المنتجات</h1>
-            <p className="text-gray-600 mt-1">
-              إدارة منتجات المتجر والتحكم في المخزون
-            </p>
-          </div>
+        <PageHeader title="إدارة المنتجات" subtitle="إدارة منتجات المتجر والتحكم في المخزون">
           <PermissionGuard permission="canCreateProducts">
+            {aiStatus?.enabled && <AiButton onClick={() => setImportOpen(true)}>إضافة أصناف من صورة أو ملف</AiButton>}
             <Button onClick={() => navigate('/products/create')}>
               <Plus className="w-4 h-4 ml-2" />
               إضافة منتج جديد
             </Button>
           </PermissionGuard>
-        </div>
+        </PageHeader>
 
         {/* Products Table with integrated search and filters */}
         <DataTable<Product>
+            rowHref={(r) => `/products/${r.id}`}
           title="جميع المنتجات"
           columns={columns}
           data={productsData?.data?.list || []}
@@ -466,7 +492,7 @@ const Products: React.FC = () => {
               label: "تعديل المنتج",
               onClick: (product) => navigate(`/products/${product.id}/edit`),
               onHover: (product) => prefetchProduct(product.id),
-              variant: "warning",
+              variant: "primary",
               show: () => hasPermission("canEditProducts"),
             },
             {
@@ -563,7 +589,10 @@ const Products: React.FC = () => {
           />
         )}
       </div>
-    </Layout>
+      {resolvedCompanyId && (
+        <ProductImportModal isOpen={importOpen} onClose={() => setImportOpen(false)} companyId={resolvedCompanyId} status={aiStatus} />
+      )}
+    </>
   );
 };
 

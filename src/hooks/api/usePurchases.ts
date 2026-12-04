@@ -26,6 +26,7 @@ const invalidatePurchaseData = (queryClient: ReturnType<typeof useQueryClient>) 
   queryClient.invalidateQueries({ queryKey: ["purchases"] });
   queryClient.invalidateQueries({ queryKey: ["purchase"] });
   queryClient.invalidateQueries({ queryKey: ["products"] });
+      for (const key of ["warehouses", "warehouse-stock", "product-stocks"]) queryClient.invalidateQueries({ queryKey: [key] });
   queryClient.invalidateQueries({ queryKey: ["payments"] });
   queryClient.invalidateQueries({ queryKey: ["supplier-statement"] });
   queryClient.invalidateQueries({ queryKey: ["suppliers"] });

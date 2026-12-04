@@ -25,17 +25,29 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
-  
-  /* Ensure no margins or padding on any element */
-  *, *::before, *::after {
-    box-sizing: border-box;
+
+}
+
+/* phones: 16px fields (iOS zooms into anything smaller) */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 16px !important;
   }
-  
-  /* Remove any default margins/padding from common elements */
-  div, section, main, header, nav, aside, article, footer {
-    margin: 0;
-    padding: 0;
-  }
+}
+
+/* phones: tables marked .rtable become one card per row ("label · value"), see utils/stackTables.ts */
+@media (max-width: 767px) {
+  table.rtable { min-width: 0 !important; }
+  table.rtable thead { display: none; }
+  table.rtable, table.rtable tbody, table.rtable tfoot, table.rtable tr, table.rtable td { display: block; width: 100%; }
+  table.rtable tr { padding: 0.75rem 1rem; border-bottom: 1px solid #f3f4f6; }
+  table.rtable td { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; padding: 0.15rem 0 !important; border: 0 !important; text-align: right !important; white-space: normal !important; max-width: none !important; }
+  table.rtable td::before { content: attr(data-label); flex-shrink: 0; font-size: 12px; font-weight: 400; color: #6b7280; }
+  table.rtable td[data-label=""]::before { display: none; }
+  table.rtable td:first-child { font-weight: 600; color: #111827; }
+  table.rtable td:empty { display: none; }
 }
 
 @layer components {
@@ -58,23 +70,7 @@
 
   /* Fix date picker calendar size */
   input[type="date"]::-webkit-calendar-picker-indicator {
-    font-size: 1.5em;
     cursor: pointer;
-    padding: 4px;
-  }
-
-  input[type="date"] {
-    min-height: 42px;
-    font-size: 16px;
-  }
-
-  /* Force larger calendar popup */
-  input[type="date"]::-webkit-datetime-edit {
-    font-size: 16px;
-  }
-
-  input[type="date"]::-webkit-datetime-edit-fields-wrapper {
-    padding: 8px;
   }
 
   /* React DatePicker Custom Styles */
@@ -92,7 +88,7 @@
   }
 
   .react-datepicker__header {
-    background-color: #3b82f6 !important;
+    background-color: #059669 !important;
     border-bottom: none !important;
     border-radius: 0.375rem 0.375rem 0 0 !important;
     padding: 0.5rem !important;
@@ -120,23 +116,23 @@
   }
 
   .react-datepicker__day:hover {
-    background-color: #dbeafe !important;
+    background-color: #d1fae5 !important;
     border-radius: 0.25rem !important;
   }
 
   .react-datepicker__day--selected {
-    background-color: #3b82f6 !important;
+    background-color: #059669 !important;
     color: white !important;
     font-weight: 600 !important;
   }
 
   .react-datepicker__day--keyboard-selected {
-    background-color: #93c5fd !important;
+    background-color: #6ee7b7 !important;
   }
 
   .react-datepicker__day--today {
     font-weight: bold !important;
-    border: 1px solid #3b82f6 !important;
+    border: 1px solid #059669 !important;
   }
 
   .react-datepicker__month {
@@ -166,7 +162,7 @@
 
   .react-datepicker__month-option:hover,
   .react-datepicker__year-option:hover {
-    background-color: #dbeafe !important;
+    background-color: #d1fae5 !important;
   }
 }
 
@@ -251,4 +247,61 @@
   .animate-fadeIn {
     animation: fadeIn 0.3s ease-in-out;
   }
+}
+/* stat tiles come in one after another (DataParts Tile) */
+@keyframes tile-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.tile-in { animation: tile-in 200ms ease-out backwards; }
+@media (prefers-reduced-motion: reduce) {
+  .tile-in { animation: none; }
+}
+
+/* ── AI features ─────────────────────────────────────────────────────────
+   .ai-btn: the AI button: a slowly moving green gradient with a soft breathing glow
+   .ai-scan: the invoice being read: a light sweeps down the page */
+@keyframes ai-flow {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+@keyframes ai-glow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.35), 0 4px 14px -4px rgba(5, 150, 105, 0.45); }
+  50% { box-shadow: 0 0 0 5px rgba(16, 185, 129, 0), 0 6px 20px -4px rgba(5, 150, 105, 0.6); }
+}
+@keyframes ai-twinkle {
+  0%, 100% { transform: scale(1) rotate(0deg); opacity: 1; }
+  50% { transform: scale(1.2) rotate(18deg); opacity: 0.85; }
+}
+.ai-btn {
+  position: relative;
+  color: #fff;
+  background: linear-gradient(110deg, #047857, #10b981, #14b8a6, #047857, #10b981);
+  background-size: 200% 100%;
+  animation: ai-flow 4s linear infinite, ai-glow 2.6s ease-in-out infinite;
+}
+.ai-btn:hover { filter: brightness(1.06); }
+.ai-btn .ai-star { animation: ai-twinkle 1.8s ease-in-out infinite; }
+
+@keyframes ai-sweep {
+  0% { top: -30%; }
+  100% { top: 100%; }
+}
+@keyframes ai-line {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 1; }
+}
+.ai-scan { position: relative; overflow: hidden; }
+.ai-scan::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  height: 30%;
+  background: linear-gradient(180deg, transparent, rgba(16, 185, 129, 0.18) 70%, rgba(16, 185, 129, 0.55));
+  border-bottom: 2px solid rgba(16, 185, 129, 0.8);
+  animation: ai-sweep 1.8s ease-in-out infinite;
+}
+.ai-scan .ai-bar { animation: ai-line 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .ai-btn, .ai-btn .ai-star, .ai-scan::after, .ai-scan .ai-bar { animation: none; }
 }

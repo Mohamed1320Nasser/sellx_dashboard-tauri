@@ -1,7 +1,7 @@
 import React, { useCallback, useState, useEffect } from 'react';
+import { useWarehouses } from "../hooks/api/useWarehouses";
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Receipt, DollarSign, Package, Download, CheckCircle, Clock, AlertCircle, Percent, TrendingUp, Printer, CreditCard, History, RotateCcw } from 'lucide-react';
-import { Layout } from '../components/layout';
 import { Button, Card, Badge } from '../components/ui';
 import { useSessionAuthStore } from '../stores/sessionAuthStore';
 import { useQuery } from '@tanstack/react-query';
@@ -13,7 +13,7 @@ import { companyService } from '../services/companyService';
 import { PrintReceiptPreview } from '../components/printer/PrintReceiptPreview';
 import { generateSaleInvoicePdf } from '../components/invoice/generateSaleInvoicePdf';
 import { PermissionGuard } from '../components/common/PermissionGuard';
-import { HeaderAction, HeaderDivider } from '../components/common/HeaderAction';
+import { HeaderAction, HeaderDivider } from '../components/ui/HeaderAction';
 import { useClients } from '../hooks/api/useClients';
 import { useUpdateSale } from '../hooks/api/useSales';
 import { formatQty, packView, unitOf } from '../utils/quantity';
@@ -24,6 +24,7 @@ const SalesDetails: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { company, user } = useSessionAuthStore();
+  const { multi: multiWarehouse } = useWarehouses();
   const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
   /** cost and profit stay hidden until asked for: the screen may face the customer */
   const [showProfit, toggleProfit] = useReveal();
@@ -94,7 +95,7 @@ const SalesDetails: React.FC = () => {
 
   if (isLoading) {
     return (
-      <Layout>
+      <>
         <div className="w-full space-y-6">
           <Card padding="lg">
             <div className="animate-pulse space-y-4">
@@ -109,13 +110,13 @@ const SalesDetails: React.FC = () => {
             </div>
           </Card>
         </div>
-      </Layout>
+      </>
     );
   }
 
   if (!companyId) {
     return (
-      <Layout>
+      <>
         <div className="w-full space-y-6">
           <div className="text-center py-12">
             <Receipt className="w-16 h-16 text-gray-400 mx-auto mb-4" />
@@ -126,13 +127,13 @@ const SalesDetails: React.FC = () => {
             </Button>
           </div>
         </div>
-      </Layout>
+      </>
     );
   }
 
   if (error) {
     return (
-      <Layout>
+      <>
         <div className="w-full space-y-6">
           <div className="text-center py-12">
             <Receipt className="w-16 h-16 text-red-400 mx-auto mb-4" />
@@ -149,13 +150,13 @@ const SalesDetails: React.FC = () => {
             </Button>
           </div>
         </div>
-      </Layout>
+      </>
     );
   }
 
   if (!sale) {
     return (
-      <Layout>
+      <>
         <div className="w-full space-y-6">
           <div className="text-center py-12">
             <Receipt className="w-16 h-16 text-gray-400 mx-auto mb-4" />
@@ -166,7 +167,7 @@ const SalesDetails: React.FC = () => {
             </Button>
           </div>
         </div>
-      </Layout>
+      </>
     );
   }
 
@@ -201,7 +202,7 @@ const SalesDetails: React.FC = () => {
   };
 
   return (
-    <Layout>
+    <>
       <div className="w-full space-y-6">
         {/* Header */}
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -251,17 +252,25 @@ const SalesDetails: React.FC = () => {
                   <h3 className="text-lg font-semibold text-gray-900 mr-3">معلومات الفاتورة</h3>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">رقم الفاتورة</label>
-                    <div className="bg-gray-50 rounded-lg p-3 border">
+                    <label className="mb-0.5 block text-xs font-medium text-gray-500">رقم الفاتورة</label>
+                    <div className="text-sm font-medium text-gray-900">
                       <span className="text-gray-900 font-mono">{sale.receiptNumber}</span>
                     </div>
                   </div>
 
+                  {multiWarehouse && sale.warehouse && (
+                    <div>
+                      <label className="mb-0.5 block text-xs font-medium text-gray-500">خرجت من مخزن</label>
+                      <div className="text-sm font-medium text-gray-900">
+                        <span className="text-gray-900">{sale.warehouse.name}</span>
+                      </div>
+                    </div>
+                  )}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">تاريخ البيع</label>
-                    <div className="bg-gray-50 rounded-lg p-3 border">
+                    <label className="mb-0.5 block text-xs font-medium text-gray-500">تاريخ البيع</label>
+                    <div className="text-sm font-medium text-gray-900">
                       <span className="text-gray-900">
                         {sale.saleDate ? formatTableDate(sale.saleDate) : 'غير محدد'}
                       </span>
@@ -269,7 +278,7 @@ const SalesDetails: React.FC = () => {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">العميل</label>
+                    <label className="mb-0.5 block text-xs font-medium text-gray-500">العميل</label>
                     {editingClient ? (
                       <div className="bg-gray-50 rounded-lg p-2 border space-y-2">
                         <select
@@ -294,14 +303,14 @@ const SalesDetails: React.FC = () => {
                         </div>
                       </div>
                     ) : (
-                      <div className="bg-gray-50 rounded-lg p-3 border flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-2 text-sm font-medium">
                         <span className="text-gray-900">
                           {sale.client?.name || 'عميل نقدي'}
                         </span>
                         <PermissionGuard permission="canEditSales">
                           <button
                             type="button"
-                            className="text-xs text-blue-600 hover:underline"
+                            className="text-xs font-medium text-primary-700 hover:underline"
                             onClick={() => {
                               setNewClientId(sale.client?.id ? String(sale.client.id) : '');
                               setEditingClient(true);
@@ -315,8 +324,8 @@ const SalesDetails: React.FC = () => {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">طريقة الدفع</label>
-                    <div className="bg-gray-50 rounded-lg p-3 border">
+                    <label className="mb-0.5 block text-xs font-medium text-gray-500">طريقة الدفع</label>
+                    <div className="text-sm font-medium text-gray-900">
                       <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
                         paymentMethodColor[sale.paymentMethod as keyof typeof paymentMethodColor] || 'text-gray-600 bg-gray-50'
                       }`}>
@@ -337,8 +346,8 @@ const SalesDetails: React.FC = () => {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">حالة الدفع</label>
-                    <div className="bg-gray-50 rounded-lg p-3 border">
+                    <label className="mb-0.5 block text-xs font-medium text-gray-500">حالة الدفع</label>
+                    <div className="text-sm font-medium text-gray-900">
                       {(() => {
                         const status = sale.paymentStatus as keyof typeof paymentStatusConfig;
                         const config = paymentStatusConfig[status] || paymentStatusConfig.UNPAID;
@@ -354,8 +363,8 @@ const SalesDetails: React.FC = () => {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">تاريخ الإنشاء</label>
-                    <div className="bg-gray-50 rounded-lg p-3 border">
+                    <label className="mb-0.5 block text-xs font-medium text-gray-500">تاريخ الإنشاء</label>
+                    <div className="text-sm font-medium text-gray-900">
                       <span className="text-gray-900">
                         {sale.createdAt ? formatTableDate(sale.createdAt) : 'غير محدد'}
                       </span>
@@ -363,8 +372,8 @@ const SalesDetails: React.FC = () => {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">آخر تحديث</label>
-                    <div className="bg-gray-50 rounded-lg p-3 border">
+                    <label className="mb-0.5 block text-xs font-medium text-gray-500">آخر تحديث</label>
+                    <div className="text-sm font-medium text-gray-900">
                       <span className="text-gray-900">
                         {sale.updatedAt ? formatTableDate(sale.updatedAt) : 'غير محدد'}
                       </span>
@@ -516,7 +525,7 @@ const SalesDetails: React.FC = () => {
 
                   return (
                     <div className="overflow-hidden border border-gray-200 rounded-lg">
-                      <table className="w-full">
+                      <table className="rtable w-full">
                         <thead className="bg-gray-50">
                           <tr>
                             <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -680,7 +689,7 @@ const SalesDetails: React.FC = () => {
                   <h3 className="text-lg font-semibold text-gray-900 mr-3">سجل الفاتورة</h3>
                 </div>
                 <div className="overflow-x-auto">
-                  <table className="min-w-full text-sm">
+                  <table className="rtable min-w-full text-sm">
                     <thead>
                       <tr className="text-gray-500 border-b">
                         <th className="text-right py-2 px-2 font-medium">التاريخ</th>
@@ -732,7 +741,7 @@ const SalesDetails: React.FC = () => {
           onClose={() => setShowPrintModal(false)}
         />
       )}
-    </Layout>
+    </>
   );
 };
 

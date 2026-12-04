@@ -219,7 +219,7 @@ export const PrintReceiptPreview: React.FC<PrintReceiptPreviewProps> = ({
           <Button
             onClick={handleBrowserPrint}
             disabled={isPrintingA4 || isLoadingCompany}
-            className="bg-blue-600 hover:bg-blue-700 text-white flex flex-col items-center py-4"
+            className="bg-primary-600 hover:bg-primary-700 text-white flex flex-col items-center py-4"
           >
             <FileText className="w-6 h-6 mb-1" />
             <span className="text-sm">طباعة A4</span>

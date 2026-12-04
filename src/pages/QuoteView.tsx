@@ -41,7 +41,6 @@ import {
 } from "../utils/whatsapp";
 import SendQuoteModal from "../components/quotes/SendQuoteModal";
 import { quoteService } from "../services/quoteService";
-import { Layout } from "../components/layout";
 import { ConfirmDialog } from "../components/ui";
 import ConvertQuoteModal from "../components/quotes/ConvertQuoteModal";
 import { Masked, RevealButton, useReveal } from "../components/ui/Secret";
@@ -66,7 +65,7 @@ import {
   HeaderAction,
   HeaderDivider,
   headerActionClass,
-} from "../components/common/HeaderAction";
+} from "../components/ui/HeaderAction";
 
 const card = "rounded-2xl border border-gray-200 bg-white shadow-sm";
 
@@ -418,36 +417,36 @@ const QuoteView: React.FC = () => {
 
   if (isLoading) {
     return (
-      <Layout>
+      <>
         <div className="w-full animate-pulse space-y-4">
           <div className="h-10 w-2/3 rounded-lg bg-gray-200" />
           <div className="h-40 rounded-2xl bg-gray-200" />
           <div className="h-72 rounded-2xl bg-gray-200" />
         </div>
-      </Layout>
+      </>
     );
   }
   if (error) {
     return (
-      <Layout>
+      <>
         <StateMessage
           tone="error"
           title="تعذر تحميل العرض"
           text={(error as any)?.message || "حدث خطأ أثناء تحميل العرض السعري"}
           onBack={back}
         />
-      </Layout>
+      </>
     );
   }
   if (!quote) {
     return (
-      <Layout>
+      <>
         <StateMessage
           title="العرض غير موجود"
           text="ربما حُذف هذا العرض السعري."
           onBack={back}
         />
-      </Layout>
+      </>
     );
   }
 
@@ -517,7 +516,7 @@ const QuoteView: React.FC = () => {
   const btn = headerActionClass();
 
   return (
-    <Layout>
+    <>
       <div className="w-full space-y-5">
         {/* Header */}
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -532,7 +531,7 @@ const QuoteView: React.FC = () => {
             </button>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-xl font-bold text-gray-900">
+                <h1 className="text-2xl font-bold text-gray-900">
                   عرض سعر{" "}
                   <span dir="ltr" className="whitespace-nowrap">
                     {quote.quoteNumber}
@@ -1336,7 +1335,7 @@ const QuoteView: React.FC = () => {
         confirmText="حذف"
         isLoading={deleteMutation.isPending}
       />
-    </Layout>
+    </>
   );
 };
 

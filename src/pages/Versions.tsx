@@ -1,13 +1,12 @@
 import React from 'react';
 import { CheckCircle2, History, Monitor } from 'lucide-react';
-import { Layout } from '../components/layout';
 import { APP_VERSION, CHANGELOG } from '../utils/appVersion';
 import { formatTableDate } from '../utils/dateUtils';
 import { isTauri } from '../services/tauriBridge';
 
 /** Version history: the version this device runs, and what every version changed */
 const Versions: React.FC = () => (
-  <Layout>
+  <>
     <div className="mx-auto w-full max-w-3xl space-y-5">
       <div>
         <h1 className="flex items-center gap-2 text-2xl font-bold text-gray-900">
@@ -66,7 +65,7 @@ const Versions: React.FC = () => (
         })}
       </ol>
     </div>
-  </Layout>
+  </>
 );
 
 export default Versions;

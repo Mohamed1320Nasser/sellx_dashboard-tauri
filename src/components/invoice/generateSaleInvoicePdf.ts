@@ -1,6 +1,5 @@
 import React from "react";
-import { pdf, type DocumentProps } from "@react-pdf/renderer";
-import { SaleInvoicePdf } from "./SaleInvoicePdf";
+import type { DocumentProps } from "@react-pdf/renderer";
 import { buildSaleInvoiceData } from "./buildSaleInvoiceData";
 import { invoiceA4Html } from "./invoiceA4Html";
 import { printA4Document } from "../../services/printService";
@@ -22,6 +21,8 @@ export async function buildSaleInvoicePdf(params: {
     terms: config.invoiceTerms,
     commercialRegister: config.commercialRegister,
   });
+  // the PDF engine (~2 MB) loads on the first PDF, not with the POS
+  const [{ pdf }, { SaleInvoicePdf }] = await Promise.all([import("@react-pdf/renderer"), import("./SaleInvoicePdf")]);
   // SaleInvoicePdf renders a <Document>; pdf() only accepts that element type
   const blob = await pdf(
     React.createElement(SaleInvoicePdf, { data }) as unknown as React.ReactElement<DocumentProps>

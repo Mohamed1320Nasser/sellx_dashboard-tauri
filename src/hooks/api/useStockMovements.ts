@@ -89,6 +89,9 @@ export const useCreateStockMovement = () => {
       queryClient.invalidateQueries({ queryKey: ["lowStockProducts"] });
       queryClient.invalidateQueries({ queryKey: ["products"] });
       queryClient.invalidateQueries({ queryKey: ["productStockHistory"] });
+      queryClient.invalidateQueries({ queryKey: ["product-stocks"] });
+      queryClient.invalidateQueries({ queryKey: ["warehouses"] });
+      queryClient.invalidateQueries({ queryKey: ["warehouse-stock"] });
       toast.success("تم تعديل المخزون");
     },
     onError: (error) => {

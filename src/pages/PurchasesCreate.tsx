@@ -1,11 +1,15 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
+import WarehousePicker from "../components/common/WarehousePicker";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowLeft, Plus, Minus, ShoppingCart, Package, DollarSign, Search, ScanLine, Upload, FileText, Trash2,
-  ChevronDown, ChevronUp, CheckCircle, PackagePlus, AlertTriangle, History, Bell, RotateCcw,
+  ChevronDown, ChevronUp, CheckCircle, PackagePlus, AlertTriangle, History, Bell, RotateCcw, CalendarClock,
 } from "lucide-react";
-import { Layout } from "../components/layout";
+import AiButton from "../components/ai/AiButton";
+import { useAiStatus } from "../hooks/api/useAiStatus";
+import InvoiceAiModal, { type AiInvoiceApply } from "../components/purchases/InvoiceAiModal";
+import { invoiceAiService } from "../services/invoiceAiService";
 import { Button, Card, Input, Select, DatePicker, ConfirmDialog } from "../components/ui";
 import QuickProductModal, { type QuickCreatedProduct } from "../components/modals/QuickProductModal";
 import QuickSupplierModal from "../components/modals/QuickSupplierModal";
@@ -27,6 +31,7 @@ import { PurchaseBarcodeModal, type PurchaseLabelItem } from "../components/moda
 import { productService } from "../services/productService";
 import { purchaseService, type LastSupplierCost } from "../services/purchaseService";
 import QtyInput from "../components/ui/QtyInput";
+import { shopToday } from "../components/reports/reportDates";
 import { addQty, allowsDecimal, formatQty, minQty, qtyTimes, sumQty, unitOf } from "../utils/quantity";
 
 interface PurchaseItem {
@@ -46,6 +51,20 @@ interface PurchaseItem {
   /** Sold by weight / length: fractional quantity allowed */
   allowDecimalQty?: boolean;
   unit?: string | null;
+  /** the product tracks expiry: this line is a batch with a date (yyyy-MM-dd) and an optional number */
+  trackExpiry?: boolean;
+  expiryDate?: string;
+  batchNo?: string;
+}
+
+/** sent by the reorder report: open the invoice already filled */
+export interface ReorderPrefill {
+  reorder: {
+    supplierId: string;
+    /** the warehouse the order was made for */
+    warehouseId?: string;
+    items: { id: string; name: string; sku?: string | null; unit: string | null; allowDecimalQty: boolean; quantity: number; unitPrice: number; cost: number; price: number }[];
+  };
 }
 
 interface PurchaseDraft {
@@ -93,6 +112,7 @@ const PurchasesCreate: React.FC = () => {
 
   // Invoice
   const [supplierId, setSupplierId] = useState("");
+  const [warehouseId, setWarehouseId] = useState("");
   const [invoiceNumber, setInvoiceNumber] = useState(generateInvoiceNumber);
   const [purchaseDate, setPurchaseDate] = useState<Date>(new Date());
   const [dueDate, setDueDate] = useState<Date | null>(null);
@@ -155,6 +175,10 @@ const PurchasesCreate: React.FC = () => {
   );
   const supplierName = suppliers.find((s: any) => String(s.id) === supplierId)?.name;
 
+  // Reading a supplier invoice with AI (shown only when the AI add-on is on for this shop)
+  const { data: aiStatus } = useAiStatus(companyId);
+  const [aiOpen, setAiOpen] = useState(false);
+
   useEffect(() => {
     if (!companyId) return;
     companyService
@@ -191,9 +215,40 @@ const PurchasesCreate: React.FC = () => {
   const sellingFor = (item: PurchaseItem) =>
     item.newSellingPrice ?? suggestedSellingPrice(landedCost(item), item.productCost, item.currentProductPrice, roundingRule);
 
+  // ------------------------------------------------------------------ from the reorder report
+  const location = useLocation();
+  const prefilledRef = useRef(false);
+  useEffect(() => {
+    const pre = (location.state as ReorderPrefill | null)?.reorder;
+    if (!pre || prefilledRef.current) return;
+    prefilledRef.current = true;
+    setSupplierId(pre.supplierId);
+    if (pre.warehouseId) setWarehouseId(pre.warehouseId);
+    setItems(
+      pre.items.map(it => ({
+        productId: it.id,
+        productName: it.name,
+        sku: it.sku,
+        quantity: it.quantity,
+        unitPrice: it.unitPrice,
+        totalPrice: qtyTimes(it.quantity, it.unitPrice),
+        productCost: it.cost,
+        currentProductPrice: it.price,
+        updateProductPrice: false,
+        newSellingPrice: null,
+        allowDecimalQty: it.allowDecimalQty,
+        unit: it.unit,
+      }))
+    );
+    setDraftOffer(null);
+    // a refresh must not add the list again
+    navigate(location.pathname, { replace: true, state: null });
+    toast.success(`تمت إضافة ${pre.items.length} صنف من اقتراح الشراء — راجع الكميات والأسعار`);
+  }, [location.state]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // ------------------------------------------------------------------ drafts
   useEffect(() => {
-    if (!companyId) return;
+    if (!companyId || prefilledRef.current || (location.state as ReorderPrefill | null)?.reorder) return;
     try {
       const raw = localStorage.getItem(draftKey);
       if (!raw) return;
@@ -297,6 +352,9 @@ const PurchasesCreate: React.FC = () => {
           newSellingPrice: unitCost !== undefined ? Number(product.sellingPrice) || null : null,
           allowDecimalQty: allowsDecimal(product),
           unit: unitOf(product) || null,
+          trackExpiry: !!product.trackExpiry,
+          expiryDate: "",
+          batchNo: "",
         },
       ];
     });
@@ -355,6 +413,52 @@ const PurchasesCreate: React.FC = () => {
 
   const { isScanning } = useScanner({ onScan: handleBarcodeScan, autoStart: true });
 
+  const handleAiInvoice = ({ items: lines, invoice, file }: AiInvoiceApply) => {
+    let costUp = 0;
+    for (const { product, quantity, unitCost, isNew } of lines) {
+      if (isNew) {
+        addProductToItems(product, quantity, unitCost);
+      } else {
+        // an existing product keeps its old cost beside the new one, so the price change shows
+        addProductToItems(product, quantity);
+        updateItem(product.id, () => ({ unitPrice: unitCost }));
+        if (product.purchasePrice > 0 && unitCost > product.purchasePrice * 1.005) costUp++;
+      }
+    }
+    if (invoice.invoiceNumber) setInvoiceNumber(invoice.invoiceNumber);
+    if (invoice.invoiceDate) {
+      const d = new Date(`${invoice.invoiceDate}T12:00:00`);
+      if (!isNaN(d.getTime()) && d <= new Date()) setPurchaseDate(d);
+    }
+    if (!invoiceFile) setInvoiceFile(file);
+
+    let supplier = supplierId;
+    if (!supplier && invoice.supplierName) {
+      const wanted = invoice.supplierName.replace(/\s+/g, " ").trim().toLowerCase();
+      const found = suppliers.find((s: any) => {
+        const n = String(s.name).trim().toLowerCase();
+        return n && (n.includes(wanted) || wanted.includes(n));
+      });
+      if (found) {
+        supplier = String(found.id);
+        setSupplierId(supplier);
+      } else toast(`المورد في الفاتورة «${invoice.supplierName}» غير موجود في الموردين: اختره أو أضفه`, { icon: "ℹ️", duration: 6000 });
+    }
+    // next invoice from this supplier: these names match at once
+    if (supplier) {
+      invoiceAiService
+        .remember(companyId, Number(supplier), lines.map(l => ({ name: l.invoiceName, productId: l.product.id })))
+        .catch(() => {}); // only a convenience: the purchase itself is unaffected
+    }
+
+    const created = lines.filter(l => l.isNew).length;
+    toast.success(
+      [`أُضيف ${lines.length} صنف من الفاتورة`, created ? `${created} صنف جديد` : "", costUp ? `${costUp} زادت تكلفتها` : ""].filter(Boolean).join(" · ") +
+        ". راجع ثم احفظ.",
+      { duration: 6000 }
+    );
+  };
+
   const handleQuickProductCreated = (product: QuickCreatedProduct, quantity: number, unitCost: number) => {
     addProductToItems(product, quantity, unitCost);
     setQuickProduct(null);
@@ -383,6 +487,8 @@ const PurchasesCreate: React.FC = () => {
     if (items.length === 0) list.push("أضف منتجاً واحداً على الأقل");
     const noQty = items.find(i => !(i.quantity >= minQty(i)) || (!i.allowDecimalQty && !Number.isInteger(i.quantity)));
     if (noQty) list.push(`أدخل كمية ${noQty.productName}`);
+    const noExpiry = items.find(i => i.trackExpiry && !i.expiryDate);
+    if (noExpiry) list.push(`أدخل تاريخ صلاحية ${noExpiry.productName}`);
     const noCost = items.find(i => !(i.unitPrice > 0));
     if (noCost) list.push(`أدخل سعر شراء ${noCost.productName}`);
     const badSelling = items.find(i => i.updateProductPrice && !(sellingFor(i) > 0));
@@ -406,6 +512,7 @@ const PurchasesCreate: React.FC = () => {
     const formData = new FormData();
     formData.append("companyId", String(companyId));
     formData.append("supplierId", supplierId);
+    if (warehouseId) formData.append("warehouseId", warehouseId);
     formData.append("invoiceNumber", invoiceNumber.trim());
     formData.append("purchaseDate", dayString(purchaseDate));
     if (dueDate) formData.append("dueDate", dayString(dueDate));
@@ -431,6 +538,7 @@ const PurchasesCreate: React.FC = () => {
           unitPrice: Number(item.unitPrice),
           updateProductPrice: item.updateProductPrice,
           newSellingPrice: item.updateProductPrice ? sellingFor(item) : undefined,
+          ...(item.trackExpiry && item.expiryDate && { expiryDate: item.expiryDate, ...(item.batchNo?.trim() && { batchNo: item.batchNo.trim() }) }),
         }))
       )
     );
@@ -534,7 +642,7 @@ const PurchasesCreate: React.FC = () => {
     } catch {
       // The mutation hook already shows the server's message
     }
-  }, [problems, createMutation, companyId, supplierId, invoiceNumber, purchaseDate, dueDate, totalAmount, paidValue, paymentMethod, discountValue, shippingValue, includeTax, taxRate, taxAmount, reminderEnabled, reminderDate, notes, invoiceFile, items, clearDraft, suppliersData, subtotal, company, user, remaining]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [problems, createMutation, companyId, supplierId, warehouseId, invoiceNumber, purchaseDate, dueDate, totalAmount, paidValue, paymentMethod, discountValue, shippingValue, includeTax, taxRate, taxAmount, reminderEnabled, reminderDate, notes, invoiceFile, items, clearDraft, suppliersData, subtotal, company, user, remaining]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleLabelsClosed = () => {
     setLabelItems(null);
@@ -593,7 +701,7 @@ const PurchasesCreate: React.FC = () => {
 
   // ------------------------------------------------------------------ render
   return (
-    <Layout>
+    <>
       <style>
         {`
           .no-spin::-webkit-outer-spin-button, .no-spin::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
@@ -613,6 +721,7 @@ const PurchasesCreate: React.FC = () => {
               <p className="text-sm text-gray-500">F6 الباركود · F7 حفظ · تُحفظ مسودة تلقائياً</p>
             </div>
           </div>
+          {aiStatus?.enabled && <AiButton onClick={() => setAiOpen(true)}>قراءة فاتورة المورد</AiButton>}
         </div>
 
         {/* Draft restore */}
@@ -666,6 +775,12 @@ const PurchasesCreate: React.FC = () => {
                     </Button>
                   </div>
                 </div>
+                <WarehousePicker
+                  value={warehouseId}
+                  onChange={setWarehouseId}
+                  label="تدخل البضاعة إلى مخزن"
+                  className="md:col-span-2"
+                />
                 <DatePicker
                   label="تاريخ الشراء"
                   value={purchaseDate}
@@ -995,6 +1110,45 @@ const PurchasesCreate: React.FC = () => {
                             </button>
                           </div>
 
+                          {item.trackExpiry && (
+                            <div className="col-span-12 flex flex-wrap items-end gap-3 rounded-lg border border-primary-100 bg-primary-50/50 px-3 py-2">
+                              <label className="text-xs">
+                                <span className="mb-1 flex items-center gap-1 font-medium text-gray-700">
+                                  <CalendarClock className="h-3.5 w-3.5 text-primary-600" /> تاريخ الصلاحية
+                                </span>
+                                <input
+                                  type="date"
+                                  value={item.expiryDate || ""}
+                                  onChange={e => updateItem(item.productId, () => ({ expiryDate: e.target.value }))}
+                                  aria-label={`تاريخ صلاحية ${item.productName}`}
+                                  className={`h-8 rounded border bg-white px-2 text-sm focus:ring-2 focus:ring-primary-500 ${
+                                    triedSave && !item.expiryDate ? "border-danger-400" : "border-gray-300"
+                                  }`}
+                                />
+                              </label>
+                              <label className="text-xs">
+                                <span className="mb-1 block font-medium text-gray-700">
+                                  رقم الدفعة <span className="font-normal text-gray-400">(اختياري)</span>
+                                </span>
+                                <input
+                                  value={item.batchNo || ""}
+                                  maxLength={60}
+                                  dir="ltr"
+                                  onChange={e => updateItem(item.productId, () => ({ batchNo: e.target.value }))}
+                                  aria-label={`رقم دفعة ${item.productName}`}
+                                  placeholder="LOT-123"
+                                  className="h-8 w-32 rounded border border-gray-300 bg-white px-2 text-right text-sm focus:ring-2 focus:ring-primary-500"
+                                />
+                              </label>
+                              {item.expiryDate && item.expiryDate < shopToday() && (
+                                <span className="flex items-center gap-1 pb-1.5 text-xs font-medium text-danger-600">
+                                  <AlertTriangle className="h-3.5 w-3.5" /> التاريخ منتهٍ — لن تُباع هذه الكمية
+                                </span>
+                              )}
+                              {triedSave && !item.expiryDate && <span className="pb-1.5 text-xs text-danger-600">مطلوب: المنتج يتتبع الصلاحية</span>}
+                            </div>
+                          )}
+
                           <div className="col-span-12 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-50/60 px-3 py-2">
                             <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-gray-700">
                               <input
@@ -1205,6 +1359,17 @@ const PurchasesCreate: React.FC = () => {
         </div>
       </div>
 
+      <InvoiceAiModal
+        isOpen={aiOpen}
+        onClose={() => setAiOpen(false)}
+        companyId={companyId}
+        supplierId={supplierId || undefined}
+        categories={categories}
+        roundingRule={roundingRule}
+        status={aiStatus}
+        onApply={handleAiInvoice}
+      />
+
       <QuickProductModal
         isOpen={quickProduct !== null}
         onClose={() => setQuickProduct(null)}
@@ -1225,6 +1390,17 @@ const PurchasesCreate: React.FC = () => {
           setQuickSupplier(null);
         }}
       />
+
+      {/* phones: the total and save stay at the thumb while scrolling the lines */}
+      <div className="sticky bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-20 -mx-4 mt-4 flex items-center gap-3 border-t border-gray-200 bg-white/95 px-4 py-2.5 backdrop-blur md:hidden">
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] text-gray-500">{items.length} صنف</p>
+          <p className="truncate font-bold tabular-nums text-gray-900">{formatCurrency(totalAmount)}</p>
+        </div>
+        <Button onClick={handleSubmit} disabled={createMutation.isPending || labelItems !== null} className="flex-shrink-0 px-5">
+          {createMutation.isPending ? "جاري الحفظ..." : "حفظ الفاتورة"}
+        </Button>
+      </div>
 
       <ConfirmDialog
         isOpen={confirmLeave}
@@ -1252,7 +1428,7 @@ const PurchasesCreate: React.FC = () => {
           }}
         />
       )}
-    </Layout>
+    </>
   );
 };
 

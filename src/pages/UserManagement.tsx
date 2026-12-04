@@ -1,9 +1,10 @@
 import React, { useState } from "react";
+import { PageHeader } from '../components/ui';
+import ConfirmDialog from '../components/ui/ConfirmDialog';
 import { Plus, Edit, Trash2, UserCheck, UserX, User as UserIcon, Mail, Phone, Calendar } from "lucide-react";
-import { Button, Card, Modal, Input, Select, DataTable, Badge } from "../components/ui";
+import { Button, Modal, Input, Select, DataTable, Badge, Toggle } from "../components/ui";
 import type { Column } from "../components/ui/DataTable";
 import { CompanyUserForm } from "../components/forms";
-import { Layout } from "../components/layout";
 import { PermissionGuard } from "../components/common/PermissionGuard";
 import { useSessionAuthStore } from "../stores/sessionAuthStore";
 import { usePermissionStore } from "../stores/permissionStore";
@@ -15,15 +16,18 @@ import {
   useToggleUserStatus,
   useRemoveUser,
 } from "../hooks/api/useUsers";
+import { Tile } from "../components/ui/DataParts";
 
 const UserManagement: React.FC = () => {
   const { company, user } = useSessionAuthStore();
   const { hasPermission } = usePermissionStore();
+  const myRole = usePermissionStore((s) => s.role);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [searchTerm, setSearchTerm] = useState("");
   const [roleFilter, setRoleFilter] = useState("");
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [toRemove, setToRemove] = useState<any>(null);
   const [editingUser, setEditingUser] = useState<any>(null);
 
   // API hooks
@@ -46,7 +50,7 @@ const UserManagement: React.FC = () => {
   // Show message if company ID is invalid
   if (!shouldFetch) {
     return (
-      <Layout>
+      <>
         <div className="w-full space-y-6">
           <div className="text-center py-12">
             <h2 className="text-xl font-semibold text-gray-900 mb-2">
@@ -60,14 +64,14 @@ const UserManagement: React.FC = () => {
             </p>
           </div>
         </div>
-      </Layout>
+      </>
     );
   }
 
   // Show error message if API call failed
   if (error) {
     return (
-      <Layout>
+      <>
         <div className="w-full space-y-6">
           <div className="text-center py-12">
             <h2 className="text-xl font-semibold text-red-600 mb-2">
@@ -78,7 +82,7 @@ const UserManagement: React.FC = () => {
             </p>
           </div>
         </div>
-      </Layout>
+      </>
     );
   }
 
@@ -130,6 +134,50 @@ const UserManagement: React.FC = () => {
       },
     },
     {
+      key: "showCost",
+      mobile: "hide",
+      label: "التكلفة والأرباح",
+      render: (record: any) =>
+        record.role === "CASHIER" ? (
+          <div className="flex items-center gap-2" title="سعر الشراء والربح في المنتجات والفواتير والتقارير">
+            <Toggle
+              enabled={!!record.showCost}
+              disabled={myRole !== "ADMIN" || updateMutation.isPending}
+              onChange={(v) =>
+                updateMutation.mutate({ userId: Number(record.user?.id), data: { companyId: company?.companyId, showCost: v } })
+              }
+            />
+            <span className={`text-xs ${record.showCost ? "text-amber-700" : "text-gray-500"}`}>
+              {record.showCost ? "يراها" : "مخفية"}
+            </span>
+          </div>
+        ) : (
+          <span className="text-xs text-gray-400">يراها دائمًا</span>
+        ),
+    },
+    {
+      key: "showDashboard",
+      mobile: "hide",
+      label: "لوحة التحكم",
+      render: (record: any) =>
+        record.role === "CASHIER" ? (
+          <div className="flex items-center gap-2" title="مبيعات المحل كله ونموها ومشترياته ومستحقات العملاء على لوحة التحكم">
+            <Toggle
+              enabled={!!record.showDashboard}
+              disabled={myRole !== "ADMIN" || updateMutation.isPending}
+              onChange={(v) =>
+                updateMutation.mutate({ userId: Number(record.user?.id), data: { companyId: company?.companyId, showDashboard: v } })
+              }
+            />
+            <span className={`text-xs ${record.showDashboard ? "text-amber-700" : "text-gray-500"}`}>
+              {record.showDashboard ? "المحل كله" : "يومه فقط"}
+            </span>
+          </div>
+        ) : (
+          <span className="text-xs text-gray-400">المحل كله</span>
+        ),
+    },
+    {
       key: "isActive",
       label: "الحالة",
       render: (record: any) => (
@@ -140,6 +188,7 @@ const UserManagement: React.FC = () => {
     },
     {
       key: "createdAt",
+      mobile: "hide",
       label: "تاريخ الانضمام",
       render: (record: any) => (
         <div className="flex items-center gap-2 text-gray-600">
@@ -190,13 +239,13 @@ const UserManagement: React.FC = () => {
     });
   };
 
-  const handleRemoveUser = (user: any) => {
-    if (window.confirm(`هل أنت متأكد من إزالة المستخدم "${user.user?.fullname || user.fullname}"؟`)) {
-      removeMutation.mutate({
-        userId: user.user?.id || user.id,
-        companyId: company?.companyId || 0,
-      });
-    }
+  const handleRemoveUser = (user: any) => setToRemove(user);
+  const confirmRemove = () => {
+    if (!toRemove) return;
+    removeMutation.mutate(
+      { userId: toRemove.user?.id || toRemove.id, companyId: company?.companyId || 0 },
+      { onSuccess: () => setToRemove(null) }
+    );
   };
 
   const handleSearch = (value: string) => {
@@ -218,66 +267,40 @@ const UserManagement: React.FC = () => {
 
   // Calculate summary stats
   const totalUsers = usersData?.data?.totalCount || 0;
+  const seats = usersData?.data?.seats;
+  const full = !!seats && seats.used >= seats.max;
   const activeUsers = (usersData?.data?.list || []).filter(
     (u: any) => u.isActive
   ).length || 0;
 
   return (
-    <Layout>
+    <>
       <div className="w-full space-y-6">
         {/* Header */}
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">إدارة المستخدمين</h1>
-            <p className="text-gray-600 mt-1">
-              إدارة مستخدمي الشركة وصلاحياتهم
-            </p>
-          </div>
+        <PageHeader title="إدارة المستخدمين" subtitle="إدارة مستخدمي الشركة وصلاحياتهم">
           <PermissionGuard permission="canCreateUsers">
-            <Button onClick={() => setShowCreateModal(true)}>
-              <Plus className="w-4 h-4 ml-2" />
-              إضافة مستخدم جديد
-            </Button>
+            <div className="flex items-center gap-3">
+              {seats && (
+                <span className={`text-sm ${full ? "font-medium text-amber-700" : "text-gray-500"}`}>
+                  {seats.used} من {seats.max} مستخدمين{full ? " · الحد الأقصى" : ""}
+                </span>
+              )}
+              <Button
+                onClick={() => setShowCreateModal(true)}
+                disabled={full}
+                title={full ? `الحد الأقصى ${seats?.max} مستخدمين نشطين. أوقف أو احذف مستخدماً لإضافة آخر` : undefined}
+              >
+                <Plus className="w-4 h-4 ml-2" />
+                إضافة مستخدم جديد
+              </Button>
+            </div>
           </PermissionGuard>
-        </div>
+        </PageHeader>
 
-        {/* Summary Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <Card padding="md">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 bg-gradient-to-br from-primary-500 to-primary-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-primary-500/30">
-                <UserCheck className="w-6 h-6 text-white" />
-              </div>
-              <div>
-                <p className="text-sm text-gray-600">إجمالي المستخدمين</p>
-                <p className="text-2xl font-bold text-gray-900">{totalUsers}</p>
-              </div>
-            </div>
-          </Card>
-
-          <Card padding="md">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 bg-gradient-to-br from-green-500 to-green-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-green-500/30">
-                <UserCheck className="w-6 h-6 text-white" />
-              </div>
-              <div>
-                <p className="text-sm text-gray-600">المستخدمون النشطون</p>
-                <p className="text-2xl font-bold text-green-600">{activeUsers}</p>
-              </div>
-            </div>
-          </Card>
-
-          <Card padding="md">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 bg-gradient-to-br from-red-500 to-red-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-red-500/30">
-                <UserX className="w-6 h-6 text-white" />
-              </div>
-              <div>
-                <p className="text-sm text-gray-600">المستخدمون غير النشطين</p>
-                <p className="text-2xl font-bold text-red-600">{totalUsers - activeUsers}</p>
-              </div>
-            </div>
-          </Card>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+          <Tile index={0} icon={UserCheck} label="إجمالي المستخدمين" value={totalUsers} />
+          <Tile index={1} icon={UserCheck} tone="good" label="المستخدمون النشطون" value={activeUsers} />
+          <Tile index={2} icon={UserX} tone={totalUsers - activeUsers > 0 ? "bad" : "default"} label="المستخدمون غير النشطين" value={totalUsers - activeUsers} />
         </div>
 
         {/* Users Table with integrated search */}
@@ -296,7 +319,7 @@ const UserManagement: React.FC = () => {
               icon: Edit,
               label: "تعديل المستخدم",
               onClick: (record) => setEditingUser(record),
-              variant: "warning",
+              variant: "primary",
               show: () => hasPermission("canEditUsers"),
             },
             {
@@ -362,7 +385,16 @@ const UserManagement: React.FC = () => {
           )}
         </Modal>
       </div>
-    </Layout>
+      <ConfirmDialog
+        isOpen={!!toRemove}
+        onClose={() => setToRemove(null)}
+        onConfirm={confirmRemove}
+        title="إزالة المستخدم"
+        message={`هل تريد إزالة «${toRemove?.user?.fullname || toRemove?.fullname || ''}» من المتجر؟ لن يستطيع الدخول بعد ذلك.`}
+        confirmText="إزالة"
+        isLoading={removeMutation.isPending}
+      />
+    </>
   );
 };
 

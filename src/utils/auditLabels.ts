@@ -51,6 +51,23 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   OFFLINE_SETTING: "تغيير البيع بدون إنترنت",
   DEVICE_ADD: "تسجيل جهاز للبيع بدون إنترنت",
   DEVICE_REMOVE: "إلغاء تسجيل جهاز",
+  DEVICE_KEY_RESTORE: "استرجاع مفتاح تشفير جهاز",
+  COMPANY_SUSPEND: "إيقاف المحل (الإدارة)",
+  COMPANY_REACTIVATE: "إعادة تفعيل المحل (الإدارة)",
+  WAREHOUSE_CREATE: "إضافة مخزن",
+  WAREHOUSE_EDIT: "تعديل مخزن",
+  WAREHOUSE_DELETE: "حذف مخزن",
+  STOCK_TRANSFER: "تحويل بضاعة بين المخازن",
+  TREASURY_ACCOUNT_CREATE: "إضافة حساب خزينة",
+  TREASURY_ACCOUNT_EDIT: "تعديل حساب خزينة",
+  TREASURY_ACCOUNT_DELETE: "حذف حساب خزينة",
+  TREASURY_TRANSFER: "تحويل بين حسابين",
+  TREASURY_ENTRY: "إيداع / سحب من الخزينة",
+  TREASURY_ENTRY_DELETE: "إلغاء حركة خزينة",
+  CHEQUE_CLEAR: "صرف شيك",
+  CHEQUE_BOUNCE: "شيك مرتد",
+  COMMISSION_RULE_SAVE: "حفظ نسبة عمولة",
+  COMMISSION_RULE_DELETE: "حذف نسبة عمولة",
 };
 
 export const AUDIT_GROUP_OPTIONS = [
@@ -123,6 +140,11 @@ export function entityLink(entityType: string, entityId: string | null, details?
     case "PRODUCT": return `/products/${entityId}`;
     case "RETURN": return `/returns/${entityId}`;
     case "STOCKTAKE": return entityId ? `/stocktakes/${entityId}` : "/stocktakes";
+    case "WAREHOUSE":
+    case "STOCK_TRANSFER": return "/warehouses";
+    case "TREASURY_ACCOUNT": return "/treasury";
+    case "CHEQUE": return "/cheques";
+    case "COMMISSION": return "/commissions";
     case "EXPENSE": return `/expenses/${entityId}`;
     case "SALARY": return `/salaries/${entityId}`;
     case "PRICE_LIST": return "/price-lists";

@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { AlertCircle, ArrowDownLeft, ArrowUpRight, FileBarChart, Wallet } from 'lucide-react';
 import { useProfitLossReport } from '../../hooks/api/useFinancialReports';
 import { useSessionAuthStore } from '../../stores/sessionAuthStore';
@@ -83,7 +84,7 @@ const FinancialReportAnalytics: React.FC<FinancialReportAnalyticsProps> = ({ fil
           note={`${formatNumber(r.totalSalesOrders || 0)} فاتورة${r.discounts ? ` · بعد خصومات ${formatCurrency(r.discounts)}` : ''}`}
           amount={r.totalRevenue || 0}
         />
-        <Line label="المرتجعات" note={`${formatNumber(r.totalReturnOrders || 0)} مرتجع`} amount={r.totalReturns || 0} minus tone="text-red-600" />
+        <Line label="المرتجعات" note={`${formatNumber(r.totalReturnOrders || 0)} مرتجع`} amount={r.totalReturns || 0} minus tone={r.totalReturns ? "text-red-600" : undefined} />
         {!!r.taxCollected && <Line label="الضريبة المحصلة" note="تُورَّد للدولة" amount={r.taxCollected} minus />}
         <Total label="صافي المبيعات" amount={r.netRevenue || 0} />
         <Line label="تكلفة البضاعة المباعة" note="بسعر الشراء وقت البيع" amount={c.costOfGoodsSold || 0} minus />
@@ -97,13 +98,17 @@ const FinancialReportAnalytics: React.FC<FinancialReportAnalyticsProps> = ({ fil
         <section className={`${card} overflow-hidden`}>
           <header className="flex items-center gap-2 border-b border-gray-100 px-5 py-4">
             <Wallet className="h-5 w-5 text-primary-600" />
-            <h3 className="text-base font-semibold text-gray-900">حركة النقد</h3>
+            <h3 className="text-base font-semibold text-gray-900">النقد من فواتير الفترة</h3>
           </header>
           <Line label="المحصّل من فواتير الفترة" amount={cash.salesReceived || 0} tone="text-emerald-700" />
           <Line label="المدفوع للموردين" amount={cash.purchasesPaid || 0} minus />
           <Line label="المصروفات المدفوعة" amount={cash.expensesPaid || 0} minus />
           <Line label="المردود للعملاء" amount={cash.refundsPaid || 0} minus />
-          <Total label="صافي حركة النقد" amount={cash.netCashFlow || 0} />
+          <Total label="الصافي" amount={cash.netCashFlow || 0} />
+          <p className="px-5 py-3 text-xs text-gray-500">
+            ما دُفع على فواتير هذه الفترة فقط. لرصيد كل خزينة وكل حركة فيها افتح{' '}
+            <Link to="/treasury" className="font-medium text-primary-700 hover:underline">الخزينة</Link>.
+          </p>
         </section>
 
         <section className={`${card} p-5`}>

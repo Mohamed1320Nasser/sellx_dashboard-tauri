@@ -1,31 +1,50 @@
-import React, { useEffect, useState } from 'react';
-import { Layout } from '../../components/layout';
+import React, { useEffect, useRef, useState } from 'react';
+import ConfirmDialog from '../../components/ui/ConfirmDialog';
 import { usePrinterConfigStore } from '../../stores/printerConfigStore';
 import { useSessionAuthStore } from '../../stores/sessionAuthStore';
 import { TabPanel, TabContent } from '../../components/ui';
 import { AssignmentTab } from '../../components/printer/AssignmentTab';
-import { ConnectionTab } from '../../components/printer/ConnectionTab';
 import { ReceiptsTab } from '../../components/printer/ReceiptsTab';
 import { UsbTab } from '../../components/printer/UsbTab';
 import { TestTab } from '../../components/printer/TestTab';
-import { Printer, Save, RotateCcw, AlertCircle, Cable, Receipt, TestTube, Settings2, Usb } from 'lucide-react';
+import { Printer, Save, RotateCcw, AlertCircle, Receipt, TestTube, Settings2, Usb } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { printBarcode } from '../../services/smartPrintService';
-import { useUIStore } from '../../stores/uiStore';
+
+/** The saved settings as text, to tell when the page has unsaved edits */
+const snapshot = (st: object) =>
+  JSON.stringify(Object.entries(st).filter(([k, v]) => typeof v !== 'function' && k !== 'isLoading' && k !== 'error'));
 
 export default function PrinterSettings() {
   const config = usePrinterConfigStore();
   const { company } = useSessionAuthStore();
-  const { sidebarCollapsed } = useUIStore();
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [activeTab, setActiveTab] = useState('assignment');
 
-  // Load config on mount
+  // What was last loaded or saved: edits differ from it until "حفظ الإعدادات"
+  const savedRef = useRef<string | null>(null);
+  const dirty = savedRef.current !== null && snapshot(config) !== savedRef.current;
+  const dirtyRef = useRef(false);
+  dirtyRef.current = dirty;
+
   useEffect(() => {
-    if (company?.companyId) {
-      config.loadConfig(company.companyId);
-    }
+    const companyId = company?.companyId;
+    if (!companyId) return;
+    savedRef.current = null;
+    usePrinterConfigStore
+      .getState()
+      .loadConfig(companyId)
+      .then(() => {
+        savedRef.current = snapshot(usePrinterConfigStore.getState());
+        setSaveSuccess(false); // re-render with the fresh snapshot
+      });
+    // Leaving without saving: printing goes back to the saved settings (unsaved edits never print)
+    return () => {
+      if (dirtyRef.current) {
+        usePrinterConfigStore.getState().loadConfig(companyId);
+        toast('لم تُحفظ تعديلات إعدادات الطباعة', { icon: 'ℹ️', id: 'printer-unsaved' });
+      }
+    };
   }, [company?.companyId]);
 
   const handleSave = async () => {
@@ -38,42 +57,24 @@ export default function PrinterSettings() {
     setSaveSuccess(false);
     try {
       await config.saveConfig(company.companyId);
+      savedRef.current = snapshot(usePrinterConfigStore.getState());
       setSaveSuccess(true);
       toast.success('✓ تم حفظ الإعدادات بنجاح');
       setTimeout(() => setSaveSuccess(false), 3000);
     } catch (error: any) {
       console.error('Failed to save:', error);
-      const errorMessage = error.response?.data?.message || error.message || 'فشل حفظ الإعدادات';
-      toast.error(errorMessage);
+      toast.error(error.message || 'فشل حفظ الإعدادات', { duration: 6000 });
     } finally {
       setIsSaving(false);
     }
   };
 
-  const handleReset = () => {
-    if (confirm('هل أنت متأكد من استعادة الإعدادات الافتراضية؟')) {
-      config.resetToDefaults();
-      toast.success('تم استعادة الإعدادات الافتراضية');
-    }
-  };
-
-  const handleTestPrint = async () => {
-    // This sends a barcode label test print — printBarcode() itself validates
-    // that a barcode printer is configured (printer-name on Windows, VID/PID
-    // on macOS/Linux) and throws a clear Arabic error if not. No need to
-    // duplicate that check here against unrelated receipt-connection fields.
-    try {
-      const loadingToast = toast.loading('جاري طباعة ملصق تجريبي...');
-      await printBarcode({
-        barcode: 'TEST-12345',
-        productName: 'منتج تجريبي / Test Product',
-        price: 99.99,
-      }, 1);
-      toast.success('✓ تم إرسال الملصق التجريبي للطباعة', { id: loadingToast });
-    } catch (error: any) {
-      toast.error(error.message || 'فشلت الطباعة التجريبية');
-      console.error('Test print error:', error);
-    }
+  const [confirmReset, setConfirmReset] = useState(false);
+  const handleReset = () => setConfirmReset(true);
+  const doReset = () => {
+    config.resetToDefaults();
+    setConfirmReset(false);
+    toast.success('تم استعادة الإعدادات الافتراضية');
   };
 
   const tabs = [
@@ -81,11 +82,6 @@ export default function PrinterSettings() {
       id: 'assignment',
       label: 'الطابعات',
       icon: Settings2,
-    },
-    {
-      id: 'connection',
-      label: 'الاتصال',
-      icon: Cable,
     },
     {
       id: 'usb',
@@ -105,30 +101,31 @@ export default function PrinterSettings() {
   ];
 
   return (
-    <Layout>
+    <>
       <div className="min-h-screen bg-gray-50" dir="rtl">
         {/* Header */}
         <div className="bg-white border-b border-gray-200 px-6 py-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg flex items-center justify-center">
+              <div className="w-12 h-12 bg-gradient-to-br from-primary-500 to-primary-600 rounded-lg flex items-center justify-center">
                 <Printer className="w-6 h-6 text-white" />
               </div>
               <div>
                 <h1 className="text-2xl font-bold text-gray-900">إعدادات الطابعة</h1>
-                <p className="text-sm text-gray-600">تكوين طابعة الإيصالات الحرارية وملصقات الباركود</p>
+                <p className="text-sm text-gray-600">
+                  الطابعات وعرض الورق لهذا الجهاز، ونص الفاتورة والملصقات لكل أجهزة المحل
+                </p>
               </div>
             </div>
 
             {/* Action Buttons */}
             <div className="flex items-center gap-3">
-              <button
-                onClick={handleTestPrint}
-                className="px-4 py-2 text-sm font-medium text-white bg-purple-600 hover:bg-purple-700 rounded-lg flex items-center gap-2 transition-colors"
-              >
-                <TestTube className="w-4 h-4" />
-                طباعة تجريبية
-              </button>
+              {dirty && (
+                <span className="flex items-center gap-1.5 text-sm text-amber-700">
+                  <span className="h-2 w-2 rounded-full bg-amber-500" />
+                  تغييرات غير محفوظة
+                </span>
+              )}
               <button
                 onClick={handleReset}
                 className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 flex items-center gap-2 transition-colors"
@@ -144,7 +141,7 @@ export default function PrinterSettings() {
                   ${isSaving
                     ? 'bg-gray-400 cursor-not-allowed'
                     : saveSuccess
-                    ? 'bg-green-600 hover:bg-green-700'
+                    ? 'bg-primary-700'
                     : 'bg-primary-600 hover:bg-primary-700'
                   }
                 `}
@@ -179,10 +176,6 @@ export default function PrinterSettings() {
             <AssignmentTab />
           </TabContent>
 
-          <TabContent id="connection" activeTab={activeTab}>
-            <ConnectionTab />
-          </TabContent>
-
           <TabContent id="usb" activeTab={activeTab}>
             <UsbTab />
           </TabContent>
@@ -195,56 +188,16 @@ export default function PrinterSettings() {
             <TestTab />
           </TabContent>
         </TabPanel>
-
-        {/* Sticky Bottom Bar */}
-        <div className={`fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 px-6 py-4 shadow-lg transition-all duration-300 ${
-          sidebarCollapsed ? 'mr-16' : 'mr-64'
-        }`}>
-          <div className="max-w-7xl mx-auto flex items-center justify-between">
-            <div className="flex items-center gap-2 text-sm text-gray-600">
-              {config.isLoading ? (
-                <>
-                  <div className="w-4 h-4 border-2 border-primary-600 border-t-transparent rounded-full animate-spin"></div>
-                  <span>جاري التحميل...</span>
-                </>
-              ) : (
-                <>
-                  <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                  <span>جاهز للحفظ</span>
-                </>
-              )}
-            </div>
-
-            <div className="flex items-center gap-3">
-              <button
-                onClick={handleReset}
-                className="px-4 py-2 text-sm font-medium text-gray-700 hover:text-gray-900 transition-colors"
-              >
-                استعادة الافتراضي
-              </button>
-              <button
-                onClick={handleSave}
-                disabled={isSaving}
-                className={`
-                  px-8 py-3 text-sm font-semibold text-white rounded-lg shadow-lg flex items-center gap-2 transition-all
-                  ${isSaving
-                    ? 'bg-gray-400 cursor-not-allowed'
-                    : saveSuccess
-                    ? 'bg-green-600 hover:bg-green-700 scale-105'
-                    : 'bg-primary-600 hover:bg-primary-700 hover:shadow-xl'
-                  }
-                `}
-              >
-                <Save className="w-5 h-5" />
-                {isSaving ? 'جاري الحفظ...' : saveSuccess ? '✓ تم الحفظ بنجاح' : 'حفظ جميع الإعدادات'}
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Bottom spacing for sticky bar */}
-        <div className="h-24"></div>
       </div>
-    </Layout>
+      <ConfirmDialog
+        isOpen={confirmReset}
+        onClose={() => setConfirmReset(false)}
+        onConfirm={doReset}
+        type="warning"
+        title="استعادة الإعدادات الافتراضية"
+        message="تعود كل إعدادات الطباعة للوضع الافتراضي (ومنها اختيار الطابعات). لن يُحفظ ذلك حتى تضغط «حفظ الإعدادات»."
+        confirmText="استعادة"
+      />
+    </>
   );
 }

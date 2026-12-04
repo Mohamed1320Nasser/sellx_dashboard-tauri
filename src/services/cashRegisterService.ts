@@ -1,6 +1,7 @@
 import { apiClient } from "./apiClient";
 
 export interface CashRegister {
+  warehouse?: { id: string; name: string } | null;
   id: string;
   companyId: number;
   name: string;
@@ -27,6 +28,7 @@ interface CreateCashRegisterRequest {
   location?: string;
   description?: string;
   serialNumber?: string;
+  warehouseId?: string;
 }
 
 interface EditCashRegisterRequest {
@@ -35,6 +37,7 @@ interface EditCashRegisterRequest {
   location?: string;
   description?: string;
   serialNumber?: string;
+  warehouseId?: string;
   isActive?: boolean;
 }
 

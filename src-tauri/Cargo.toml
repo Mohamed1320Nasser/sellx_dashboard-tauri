@@ -37,7 +37,12 @@ tokio = { version = "1", features = ["full"] }
 log = "0.4"
 dirs = "5.0"  # For temp and cache directories (printing)
 # Offline selling: local database (SQLite built in, no system library needed), sign-in hashes, backups
-rusqlite = { version = "0.32", features = ["bundled"] }
+# SQLCipher: the whole local database is encrypted (AES-256); OpenSSL is built in, no system library needed
+rusqlite = { version = "0.32", features = ["bundled-sqlcipher-vendored-openssl"] }
+# the database key lives in the OS key store (Windows Credential Manager / macOS Keychain), never in a file
+keyring = { version = "3", features = ["apple-native", "windows-native"] }
+# journal lines (and their USB copy) are encrypted with AES-256-GCM
+aes-gcm = "0.10"
 sha2 = "0.10"
 pbkdf2 = { version = "0.12", default-features = false, features = ["hmac"] }
 rand = "0.8"

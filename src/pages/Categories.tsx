@@ -1,6 +1,6 @@
 import React, { useState } from "react";
+import { PageHeader } from '../components/ui';
 import { Plus, Edit, Trash2, FolderOpen, Package, Calendar } from "lucide-react";
-import { Layout } from "../components/layout";
 import { Button, Card, Modal, Input, ConfirmDialog, DataTable, Badge } from "../components/ui";
 import type { Column } from "../components/ui/DataTable";
 import { CategoryForm } from "../components/forms";
@@ -95,6 +95,7 @@ const Categories: React.FC = () => {
     },
     {
       key: "createdAt",
+      mobile: "hide",
       label: "تاريخ الإنشاء",
       render: (category: Category) => (
         <div className="flex items-center gap-2 text-gray-600">
@@ -151,23 +152,17 @@ const Categories: React.FC = () => {
   };
 
   return (
-    <Layout>
+    <>
       <div className="w-full space-y-6">
         {/* Header */}
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">إدارة الفئات</h1>
-            <p className="text-gray-600 mt-1">
-              إدارة فئات المنتجات في متجرك
-            </p>
-          </div>
+        <PageHeader title="إدارة الفئات" subtitle="إدارة فئات المنتجات في متجرك">
           <PermissionGuard permission="canCreateCategories">
             <Button onClick={() => setShowCreateModal(true)}>
               <Plus className="w-4 h-4 ml-2" />
               إضافة فئة جديدة
             </Button>
           </PermissionGuard>
-        </div>
+        </PageHeader>
 
         {/* Categories Table with integrated search */}
         <DataTable<Category>
@@ -182,7 +177,7 @@ const Categories: React.FC = () => {
               icon: Edit,
               label: "تعديل الفئة",
               onClick: (category) => setEditingCategory(category),
-              variant: "warning",
+              variant: "primary",
             },
             {
               icon: Trash2,
@@ -246,7 +241,7 @@ const Categories: React.FC = () => {
           isLoading={deleteMutation.isPending}
         />
       </div>
-    </Layout>
+    </>
   );
 };
 

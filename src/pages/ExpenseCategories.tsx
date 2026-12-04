@@ -1,7 +1,7 @@
 import React, { useState } from "react";
+import { PageHeader } from '../components/ui';
 import { Plus, Edit, Trash2, Receipt, Calendar, Power, PowerOff } from "lucide-react";
-import { Layout } from "../components/layout";
-import { Button, Card, Modal, Input, Textarea, ConfirmDialog, DataTable, Badge } from "../components/ui";
+import { Button, Modal, Input, Textarea, ConfirmDialog, DataTable, Badge } from "../components/ui";
 import type { Column } from "../components/ui/DataTable";
 import { PermissionGuard } from "../components/common/PermissionGuard";
 import { useSessionAuthStore } from "../stores/sessionAuthStore";
@@ -16,6 +16,7 @@ import {
 import { formatTableDate } from "../utils/dateUtils";
 import type { ExpenseCategory } from "../types";
 import toast from "react-hot-toast";
+import { Tile } from "../components/ui/DataParts";
 
 const ExpenseCategories: React.FC = () => {
   const { company } = useSessionAuthStore();
@@ -120,6 +121,7 @@ const ExpenseCategories: React.FC = () => {
     },
     {
       key: "createdAt",
+      mobile: "hide",
       label: "تاريخ الإنشاء",
       render: (category: ExpenseCategory) => (
         <div className="flex items-center gap-2 text-gray-600">
@@ -237,16 +239,10 @@ const ExpenseCategories: React.FC = () => {
   const activeCategories = categoriesData?.data?.filter(c => c.isActive).length || 0;
 
   return (
-    <Layout>
+    <>
       <div className="w-full space-y-6">
         {/* Header */}
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">تصنيفات المصروفات</h1>
-            <p className="text-gray-600 mt-1">
-              إدارة تصنيفات المصروفات المختلفة
-            </p>
-          </div>
+        <PageHeader title="تصنيفات المصروفات" subtitle="إدارة تصنيفات المصروفات المختلفة">
           <div className="flex gap-2">
             <PermissionGuard permission="canManageExpenses">
               <Button
@@ -267,33 +263,11 @@ const ExpenseCategories: React.FC = () => {
               </Button>
             </PermissionGuard>
           </div>
-        </div>
+        </PageHeader>
 
-        {/* Summary Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <Card padding="md">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 bg-gradient-to-br from-purple-500 to-purple-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-purple-500/30">
-                <Receipt className="w-6 h-6 text-white" />
-              </div>
-              <div>
-                <p className="text-sm text-gray-600">إجمالي التصنيفات</p>
-                <p className="text-2xl font-bold text-gray-900">{totalCategories}</p>
-              </div>
-            </div>
-          </Card>
-
-          <Card padding="md">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 bg-gradient-to-br from-green-500 to-green-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-green-500/30">
-                <Power className="w-6 h-6 text-white" />
-              </div>
-              <div>
-                <p className="text-sm text-gray-600">التصنيفات النشطة</p>
-                <p className="text-2xl font-bold text-green-600">{activeCategories}</p>
-              </div>
-            </div>
-          </Card>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Tile index={0} icon={Receipt} label="إجمالي التصنيفات" value={totalCategories} />
+          <Tile index={1} icon={Power} tone="good" label="التصنيفات النشطة" value={activeCategories} />
         </div>
 
         {/* Categories Table */}
@@ -309,7 +283,7 @@ const ExpenseCategories: React.FC = () => {
               icon: Edit,
               label: "تعديل",
               onClick: handleEdit,
-              variant: "warning",
+              variant: "primary",
               show: () => true,
             },
             {
@@ -398,7 +372,7 @@ const ExpenseCategories: React.FC = () => {
           isLoading={deleteMutation.isPending}
         />
       </div>
-    </Layout>
+    </>
   );
 };
 

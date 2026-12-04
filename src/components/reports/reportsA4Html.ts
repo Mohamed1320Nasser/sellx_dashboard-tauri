@@ -1,6 +1,6 @@
 import type { SalesByCashier, SlowMoving, StockValuation } from '../../services/reportService';
 import { dayLabel } from './reportDates';
-import { shopDate } from '../productDetails/historyRange';
+import { shopDate } from '../ui/historyRange';
 import { a4Page, boxes, esc, money, pctText, qty, type A4Info } from './a4Report';
 
 const drawer = (n: number) => (n < 0 ? `<span class="neg">عجز ${money(-n)}</span>` : n > 0 ? `<span class="warn">زيادة ${money(n)}</span>` : '<span class="pos">مطابق</span>');

@@ -1,8 +1,9 @@
 import React from 'react';
-import { Package, User, Calendar, Hash, TrendingUp, TrendingDown, Minus, RotateCcw } from 'lucide-react';
+import { Package, User, Calendar, Hash, TrendingUp, TrendingDown, Minus } from 'lucide-react';
 import { Modal } from '../ui';
 import { formatDate, formatDateTime } from '../../utils/dateUtils';
 import { StockMovementType } from '../../types/business';
+import { movementType } from '../../constants/stockMovementTypes';
 import type { StockMovement } from '../../types/business';
 
 interface StockMovementDetailsModalProps {
@@ -16,38 +17,11 @@ const StockMovementDetailsModal: React.FC<StockMovementDetailsModalProps> = ({
   onClose,
   stockMovement,
 }) => {
-  const getMovementTypeLabel = (type: StockMovementType) => {
-    const labels = {
-      [StockMovementType.PURCHASE]: 'شراء',
-      [StockMovementType.SALE]: 'بيع',
-      [StockMovementType.ADJUSTMENT]: 'تعديل مخزون',
-      [StockMovementType.RETURN]: 'إرجاع',
-      [StockMovementType.STOCKTAKE]: 'جرد',
-    };
-    return labels[type];
-  };
+  const getMovementTypeLabel = (type: StockMovementType) => movementType(type).label;
 
-  const getMovementTypeColor = (type: StockMovementType) => {
-    const colors = {
-      [StockMovementType.PURCHASE]: 'bg-green-100 text-green-800 border-green-200',
-      [StockMovementType.SALE]: 'bg-red-100 text-red-800 border-red-200',
-      [StockMovementType.ADJUSTMENT]: 'bg-blue-100 text-blue-800 border-blue-200',
-      [StockMovementType.RETURN]: 'bg-orange-100 text-orange-800 border-orange-200',
-      [StockMovementType.STOCKTAKE]: 'bg-indigo-100 text-indigo-800 border-indigo-200',
-    };
-    return colors[type];
-  };
+  const getMovementTypeColor = (type: StockMovementType) => movementType(type).chip;
 
-  const getMovementTypeIcon = (type: StockMovementType) => {
-    const icons = {
-      [StockMovementType.PURCHASE]: TrendingUp,
-      [StockMovementType.SALE]: TrendingDown,
-      [StockMovementType.ADJUSTMENT]: Minus,
-      [StockMovementType.RETURN]: RotateCcw,
-      [StockMovementType.STOCKTAKE]: Minus,
-    };
-    return icons[type];
-  };
+  const getMovementTypeIcon = (type: StockMovementType) => movementType(type).icon;
 
   const getQuantityDisplay = (quantity: number) => {
     if (quantity > 0) {

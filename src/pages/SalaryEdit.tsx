@@ -1,7 +1,6 @@
 import React, { useState, useCallback, useMemo, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Save, Wallet, Lock } from 'lucide-react';
-import { Layout } from '../components/layout';
 import { Button, Input, Textarea, Card } from '../components/ui';
 import { useSessionAuthStore } from '../stores/sessionAuthStore';
 import { useSalary, useUpdateSalary } from '../hooks/api/useSalaries';
@@ -125,30 +124,30 @@ const SalaryEdit: React.FC = () => {
 
   if (isLoading) {
     return (
-      <Layout>
+      <>
         <div className="w-full max-w-4xl mx-auto">
           <div className="text-center py-12">
             <p className="text-gray-600">جاري التحميل...</p>
           </div>
         </div>
-      </Layout>
+      </>
     );
   }
 
   if (!salaryData) {
     return (
-      <Layout>
+      <>
         <div className="w-full max-w-4xl mx-auto">
           <div className="text-center py-12">
             <p className="text-red-600">الراتب غير موجود</p>
           </div>
         </div>
-      </Layout>
+      </>
     );
   }
 
   return (
-    <Layout>
+    <>
       <div className="w-full max-w-4xl mx-auto space-y-6">
         {/* Header */}
         <div className="flex items-center justify-between">
@@ -162,7 +161,7 @@ const SalaryEdit: React.FC = () => {
             </Button>
             <div>
               <div className="flex items-center gap-3">
-                <h1 className="text-xl font-bold text-gray-900">تعديل قالب الراتب</h1>
+                <h1 className="text-2xl font-bold text-gray-900">تعديل قالب الراتب</h1>
                 <SalaryStatusBadge status={salaryData.status} />
               </div>
               <p className="text-sm text-gray-600 mt-1">
@@ -174,7 +173,7 @@ const SalaryEdit: React.FC = () => {
             <Button
               onClick={handleSubmit}
               disabled={updateMutation.isPending}
-              className="bg-blue-600 hover:bg-blue-700 text-white"
+              className="bg-primary-600 hover:bg-primary-700 text-white"
             >
               <Save className="w-4 h-4 ml-2" />
               {updateMutation.isPending ? 'جاري الحفظ...' : 'حفظ التعديلات'}
@@ -327,7 +326,7 @@ const SalaryEdit: React.FC = () => {
                 <Button
                   type="submit"
                   disabled={updateMutation.isPending}
-                  className="bg-blue-600 hover:bg-blue-700 text-white"
+                  className="bg-primary-600 hover:bg-primary-700 text-white"
                 >
                   {updateMutation.isPending ? 'جاري الحفظ...' : 'حفظ التعديلات'}
                 </Button>
@@ -336,7 +335,7 @@ const SalaryEdit: React.FC = () => {
           </form>
         </Card>
       </div>
-    </Layout>
+    </>
   );
 };
 

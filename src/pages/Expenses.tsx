@@ -1,8 +1,9 @@
 import React, { useState, useCallback, useMemo } from "react";
+import { PageHeader } from '../components/ui';
 import { useNavigate } from "react-router-dom";
-import { Plus, Edit, Trash2, Receipt, Eye, DollarSign, TrendingDown } from "lucide-react";
-import { Layout } from "../components/layout";
-import { Button, Card, DataTable, Badge, ConfirmDialog } from "../components/ui";
+import { Plus, Edit, Trash2, Receipt, Eye, DollarSign, Calendar } from "lucide-react";
+import { formatCurrency } from "../utils";
+import { Button, DataTable, Badge, ConfirmDialog } from "../components/ui";
 import type { Column, TableFilter } from "../components/ui/DataTable";
 import { PermissionGuard } from "../components/common/PermissionGuard";
 import { useSessionAuthStore } from "../stores/sessionAuthStore";
@@ -10,11 +11,14 @@ import { usePermissionStore } from "../stores/permissionStore";
 import {
   useExpenses,
   useDeleteExpense,
+  useExpenseSummary,
 } from "../hooks/api/useExpenses";
+import { toLocalDay } from "../utils/dateUtils";
 import { useExpenseCategories } from "../hooks/api/useExpenseCategories";
 import type { Expense } from "../types";
 import { format } from "date-fns";
 import { ar } from "date-fns/locale";
+import { Tile } from "../components/ui/DataParts";
 
 const Expenses: React.FC = () => {
   const navigate = useNavigate();
@@ -45,6 +49,14 @@ const Expenses: React.FC = () => {
   const { data: categoriesData } = useExpenseCategories({
     companyId: company?.companyId || company?.company?.id || 0,
     includeInactive: false,
+  });
+
+  // This month so far, whatever the table is filtered by
+  const today = new Date();
+  const { data: monthSummary } = useExpenseSummary({
+    companyId: company?.companyId || company?.company?.id || 0,
+    startDate: toLocalDay(new Date(today.getFullYear(), today.getMonth(), 1)),
+    endDate: toLocalDay(today),
   });
 
   const deleteMutation = useDeleteExpense();
@@ -79,9 +91,7 @@ const Expenses: React.FC = () => {
       key: "amount",
       label: "المبلغ",
       render: (expense: Expense) => (
-        <span className="text-red-600 text-lg font-semibold">
-          {expense.amount.toFixed(2)} ج.م
-        </span>
+        <span className="whitespace-nowrap font-semibold text-gray-900">{formatCurrency(expense.amount)}</span>
       ),
     },
     {
@@ -95,6 +105,7 @@ const Expenses: React.FC = () => {
     },
     {
       key: "user",
+      mobile: "hide",
       label: "المستخدم",
       render: (expense: Expense) => (
         <span className="text-gray-700">{expense.user?.fullname || "-"}</span>
@@ -181,69 +192,30 @@ const Expenses: React.FC = () => {
   // Calculate summary stats
   const totalExpenses = (expensesData as any)?.data?.totalCount || 0;
   const totalAmount = (expensesData as any)?.data?.totalAmount || 0;
+  const filtered = !!(searchTerm || selectedCategory || startDate || endDate);
 
   return (
-    <Layout>
+    <>
       <div className="w-full space-y-6">
         {/* Header */}
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">إدارة المصروفات</h1>
-            <p className="text-gray-600 mt-1">
-              تتبع وإدارة مصروفات الشركة
-            </p>
-          </div>
+        <PageHeader title="إدارة المصروفات" subtitle="تتبع وإدارة مصروفات الشركة">
           <PermissionGuard permission="canManageExpenses">
             <Button onClick={() => navigate('/expenses/create')}>
               <Plus className="w-4 h-4 ml-2" />
               إضافة مصروف جديد
             </Button>
           </PermissionGuard>
-        </div>
+        </PageHeader>
 
-        {/* Summary Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <Card padding="md">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 bg-gradient-to-br from-red-500 to-red-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-red-500/30">
-                <Receipt className="w-6 h-6 text-white" />
-              </div>
-              <div>
-                <p className="text-sm text-gray-600">إجمالي المصروفات</p>
-                <p className="text-2xl font-bold text-gray-900">{totalExpenses}</p>
-              </div>
-            </div>
-          </Card>
-
-          <Card padding="md">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 bg-gradient-to-br from-orange-500 to-orange-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-orange-500/30">
-                <DollarSign className="w-6 h-6 text-white" />
-              </div>
-              <div>
-                <p className="text-sm text-gray-600">إجمالي المبالغ</p>
-                <p className="text-2xl font-bold text-red-600">{totalAmount.toFixed(2)} ج.م</p>
-              </div>
-            </div>
-          </Card>
-
-          <Card padding="md">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 bg-gradient-to-br from-purple-500 to-purple-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-purple-500/30">
-                <TrendingDown className="w-6 h-6 text-white" />
-              </div>
-              <div>
-                <p className="text-sm text-gray-600">التصنيفات</p>
-                <p className="text-2xl font-bold text-purple-600">
-                  {categoriesData?.data?.length || 0}
-                </p>
-              </div>
-            </div>
-          </Card>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+          <Tile index={0} icon={Receipt} label="عدد المصروفات" value={totalExpenses} sub={filtered ? "حسب البحث والفلاتر" : "كل الفترات"} />
+          <Tile index={1} icon={DollarSign} iconTone="bad" label="إجمالي المبالغ" value={formatCurrency(totalAmount)} sub={filtered ? "حسب البحث والفلاتر" : "كل الفترات"} />
+          <Tile index={2} icon={Calendar} label="مصروفات هذا الشهر" value={formatCurrency(monthSummary?.data?.totalAmount ?? 0)} sub={`${monthSummary?.data?.totalCount ?? 0} مصروف منذ أول الشهر`} />
         </div>
 
         {/* Expenses Table with integrated search and filters */}
         <DataTable<Expense>
+            rowHref={(r) => `/expenses/${r.id}`}
           title="جميع المصروفات"
           columns={columns}
           data={expensesData?.data?.list || []}
@@ -263,7 +235,7 @@ const Expenses: React.FC = () => {
               icon: Edit,
               label: "تعديل المصروف",
               onClick: (expense) => navigate(`/expenses/${expense.id}/edit`),
-              variant: "warning",
+              variant: "primary",
               show: () => hasPermission("canManageExpenses"),
             },
             {
@@ -298,7 +270,7 @@ const Expenses: React.FC = () => {
           isLoading={deleteMutation.isPending}
         />
       </div>
-    </Layout>
+    </>
   );
 };
 

@@ -1,7 +1,6 @@
 import React, { useState, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Save, Wallet, Users } from 'lucide-react';
-import { Layout } from '../components/layout';
 import { Button, Input, Textarea, Select, Card } from '../components/ui';
 import { useSessionAuthStore } from '../stores/sessionAuthStore';
 import { useCreateSalary } from '../hooks/api/useSalaries';
@@ -115,7 +114,7 @@ const SalaryCreate: React.FC = () => {
   }, [usersData]);
 
   return (
-    <Layout>
+    <>
       <div className="w-full max-w-4xl mx-auto space-y-6">
         {/* Header */}
         <div className="flex items-center justify-between">
@@ -128,7 +127,7 @@ const SalaryCreate: React.FC = () => {
               <ArrowLeft className="w-4 h-4" />
             </Button>
             <div>
-              <h1 className="text-xl font-bold text-gray-900">إضافة قالب راتب جديد</h1>
+              <h1 className="text-2xl font-bold text-gray-900">إضافة قالب راتب جديد</h1>
               <p className="text-sm text-gray-600 mt-1">
                 سيتم إنشاء قالب راتب للموظف يمكن استخدامه للدفع الشهري
               </p>
@@ -137,7 +136,7 @@ const SalaryCreate: React.FC = () => {
           <Button
             onClick={handleSubmit}
             disabled={createMutation.isPending}
-            className="bg-blue-600 hover:bg-blue-700 text-white"
+            className="bg-primary-600 hover:bg-primary-700 text-white"
           >
             <Save className="w-4 h-4 ml-2" />
             {createMutation.isPending ? 'جاري الحفظ...' : 'حفظ'}
@@ -254,7 +253,7 @@ const SalaryCreate: React.FC = () => {
               <Button
                 type="submit"
                 disabled={createMutation.isPending}
-                className="bg-blue-600 hover:bg-blue-700 text-white"
+                className="bg-primary-600 hover:bg-primary-700 text-white"
               >
                 {createMutation.isPending ? 'جاري الحفظ...' : 'حفظ'}
               </Button>
@@ -262,7 +261,7 @@ const SalaryCreate: React.FC = () => {
           </form>
         </Card>
       </div>
-    </Layout>
+    </>
   );
 };
 

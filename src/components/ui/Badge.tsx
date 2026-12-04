@@ -25,7 +25,7 @@ const Badge: React.FC<BadgeProps> = ({
         success: 'bg-success-100 text-success-700 border border-success-200',
         error: 'bg-danger-100 text-danger-700 border border-danger-200',
         warning: 'bg-warning-100 text-warning-700 border border-warning-200',
-        info: 'bg-blue-100 text-blue-700 border border-blue-200',
+        info: 'bg-slate-100 text-slate-700 border border-slate-200',
     };
 
     const sizeClasses = {
@@ -40,7 +40,7 @@ const Badge: React.FC<BadgeProps> = ({
         success: 'bg-success-500',
         error: 'bg-danger-500',
         warning: 'bg-warning-500',
-        info: 'bg-blue-500',
+        info: 'bg-slate-500',
     };
 
     const classes = `

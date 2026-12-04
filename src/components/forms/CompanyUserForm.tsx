@@ -52,7 +52,6 @@ const CompanyUserForm: React.FC<CompanyUserFormProps> = ({
   const { isChecking, isAvailable, error: usernameError } = useUsernameCheck(username || "");
 
   const handleFormSubmit = (data: CompanyUserFormData) => {
-    console.log('Form submit attempt:', { data, isChecking, isAvailable, isEdit });
 
     // Validate password is required when creating new user
     if (!isEdit && (!data.password || data.password.trim() === "")) {
@@ -61,13 +60,11 @@ const CompanyUserForm: React.FC<CompanyUserFormProps> = ({
 
     // Don't submit if username is still being checked
     if (!isEdit && isChecking) {
-      console.log('Blocked: Still checking username');
       return;
     }
 
     // Validate username is available (for new users only)
     if (!isEdit && isAvailable !== true) {
-      console.log('Blocked: Username not available', { isAvailable });
       return; // Username is not confirmed available
     }
 
@@ -82,7 +79,6 @@ const CompanyUserForm: React.FC<CompanyUserFormProps> = ({
       delete submitData.email;
     }
 
-    console.log('Submitting:', submitData);
     onSubmit({ ...submitData, companyId });
   };
 
@@ -94,7 +90,6 @@ const CompanyUserForm: React.FC<CompanyUserFormProps> = ({
 
   // Get username validation message
   const getUsernameValidation = () => {
-    console.log('getUsernameValidation called:', { username, isChecking, isAvailable, usernameError });
 
     if (!username || username.length < 3) return null;
 

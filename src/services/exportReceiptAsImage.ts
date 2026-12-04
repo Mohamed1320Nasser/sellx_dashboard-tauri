@@ -108,7 +108,6 @@ export async function exportReceiptAsImage(
             light: '#FFFFFF',
           },
         });
-        console.log('✓ QR Code generated');
       } catch (error) {
         console.error('QR Code generation error:', error);
       }
@@ -258,23 +257,17 @@ export async function exportReceiptAsImage(
       throw new Error('Failed to create receipt element');
     }
 
-    console.log('📐 Element height:', element.scrollHeight, 'px');
-    console.log('📄 Generated HTML preview:', element.innerHTML.substring(0, 500));
-    console.log('📊 Items HTML:', itemsTableHtml);
 
     // Wait for images to load (especially logo)
     const images = element.querySelectorAll('img');
     if (images.length > 0) {
-      console.log(`⏳ Waiting for ${images.length} image(s) to load...`);
       await Promise.all(
         Array.from(images).map(img => {
           if (img.complete) {
-            console.log('✓ Image already loaded:', img.src);
             return Promise.resolve();
           }
           return new Promise((resolve, reject) => {
             img.onload = () => {
-              console.log('✓ Image loaded:', img.src);
               resolve(null);
             };
             img.onerror = (err) => {
@@ -289,7 +282,6 @@ export async function exportReceiptAsImage(
           });
         })
       );
-      console.log('✅ All images loaded or timed out');
     }
 
     // Adjust container height if content is taller - compact for thermal printing
@@ -297,11 +289,9 @@ export async function exportReceiptAsImage(
     const minHeight = 300; // Minimum receipt height (reduced for compact printing)
     if (actualHeight > minHeight) {
       element.style.minHeight = `${actualHeight + 20}px`;
-      console.log('📏 Adjusted container height to:', actualHeight + 20, 'px');
     }
 
     // Convert HTML to canvas using html2canvas
-    console.log('🖼️ Converting HTML to canvas...');
     // Use scale: 2 for better text quality on thermal printers
     const canvas = await html2canvas(element, {
       scale: 2,  // Higher resolution for better text quality
@@ -313,10 +303,8 @@ export async function exportReceiptAsImage(
       logging: false,
     });
 
-    console.log('✅ Canvas created:', canvas.width, 'x', canvas.height);
 
     // Convert canvas to blob
-    console.log('🔄 Converting canvas to blob...');
     const blob = await new Promise<Blob>((resolve, reject) => {
       canvas.toBlob((blob) => {
         if (blob) {

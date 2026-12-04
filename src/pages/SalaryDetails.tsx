@@ -1,7 +1,6 @@
 import React from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Users, Wallet, Calendar, Edit } from 'lucide-react';
-import { Layout } from '../components/layout';
 import { Button, Card } from '../components/ui';
 import { useSessionAuthStore } from '../stores/sessionAuthStore';
 import { usePermissionStore } from '../stores/permissionStore';
@@ -22,30 +21,30 @@ const SalaryDetails: React.FC = () => {
 
   if (isLoading) {
     return (
-      <Layout>
+      <>
         <div className="w-full max-w-4xl mx-auto">
           <div className="text-center py-12">
             <p className="text-gray-600">جاري التحميل...</p>
           </div>
         </div>
-      </Layout>
+      </>
     );
   }
 
   if (!salaryData) {
     return (
-      <Layout>
+      <>
         <div className="w-full max-w-4xl mx-auto">
           <div className="text-center py-12">
             <p className="text-red-600">قالب الراتب غير موجود</p>
           </div>
         </div>
-      </Layout>
+      </>
     );
   }
 
   return (
-    <Layout>
+    <>
       <div className="w-full max-w-4xl mx-auto space-y-6">
         {/* Header */}
         <div className="flex items-center justify-between">
@@ -59,7 +58,7 @@ const SalaryDetails: React.FC = () => {
             </Button>
             <div>
               <div className="flex items-center gap-3">
-                <h1 className="text-xl font-bold text-gray-900">تفاصيل قالب الراتب</h1>
+                <h1 className="text-2xl font-bold text-gray-900">تفاصيل قالب الراتب</h1>
                 <SalaryStatusBadge status={salaryData.status} />
               </div>
               <p className="text-sm text-gray-600 mt-1">
@@ -70,7 +69,7 @@ const SalaryDetails: React.FC = () => {
           {hasPermission('canManageExpenses') && salaryData.status === 'ACTIVE' && (
             <Button
               onClick={() => navigate(`/salaries/${id}/edit`)}
-              className="bg-blue-600 hover:bg-blue-700 text-white"
+              className="bg-primary-600 hover:bg-primary-700 text-white"
             >
               <Edit className="w-4 h-4 ml-2" />
               تعديل
@@ -81,7 +80,7 @@ const SalaryDetails: React.FC = () => {
         {/* Employee Info */}
         <Card padding="lg">
           <div className="flex items-center gap-3 mb-6">
-            <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl flex items-center justify-center">
+            <div className="w-12 h-12 bg-gradient-to-br from-primary-500 to-primary-600 rounded-xl flex items-center justify-center">
               <Users className="w-6 h-6 text-white" />
             </div>
             <h2 className="text-lg font-semibold text-gray-900">معلومات الموظف</h2>
@@ -163,7 +162,7 @@ const SalaryDetails: React.FC = () => {
         {/* Payment History */}
         <Card padding="lg">
           <div className="flex items-center gap-3 mb-6">
-            <div className="w-12 h-12 bg-gradient-to-br from-indigo-500 to-indigo-600 rounded-xl flex items-center justify-center">
+            <div className="w-12 h-12 bg-gradient-to-br from-primary-500 to-primary-600 rounded-xl flex items-center justify-center">
               <Calendar className="w-6 h-6 text-white" />
             </div>
             <h2 className="text-lg font-semibold text-gray-900">سجل الدفعات</h2>
@@ -231,7 +230,7 @@ const SalaryDetails: React.FC = () => {
           </div>
         </Card>
       </div>
-    </Layout>
+    </>
   );
 };
 

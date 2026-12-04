@@ -1,8 +1,8 @@
 import React, { useState, useCallback, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Save, Receipt } from 'lucide-react';
-import { Layout } from '../components/layout';
 import { Button, Input, Textarea, Select, Card, DatePicker } from '../components/ui';
+import AccountPicker, { accountTypeOf } from '../components/common/AccountPicker';
 import { useSessionAuthStore } from '../stores/sessionAuthStore';
 import { useExpense, useUpdateExpense } from '../hooks/api/useExpenses';
 import { useExpenseCategories } from '../hooks/api/useExpenseCategories';
@@ -26,6 +26,7 @@ const ExpenseEdit: React.FC = () => {
   });
 
   const [expenseDate, setExpenseDate] = useState<Date>(new Date());
+  const [accountId, setAccountId] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   // Fetch expense data
@@ -52,6 +53,7 @@ const ExpenseEdit: React.FC = () => {
         paymentMethod: expense.paymentMethod || 'نقدي',
         notes: expense.notes || '',
       });
+      setAccountId(expense.accountId || '');
 
       // Set expense date
       if (expense.expenseDate) {
@@ -103,6 +105,7 @@ const ExpenseEdit: React.FC = () => {
           paymentMethod: formData.paymentMethod,
           expenseDate: toLocalDay(expenseDate),
           notes: formData.notes.trim() || undefined,
+          accountId,
         },
         companyId: companyId!,
       });
@@ -125,19 +128,19 @@ const ExpenseEdit: React.FC = () => {
 
   if (isLoading) {
     return (
-      <Layout>
+      <>
         <div className="w-full max-w-4xl mx-auto flex justify-center items-center py-20">
           <div className="text-center">
             <div className="w-16 h-16 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
             <p className="text-gray-600">جاري التحميل...</p>
           </div>
         </div>
-      </Layout>
+      </>
     );
   }
 
   return (
-    <Layout>
+    <>
       <div className="w-full max-w-4xl mx-auto space-y-6">
         {/* Header */}
         <div className="flex items-center justify-between">
@@ -150,7 +153,7 @@ const ExpenseEdit: React.FC = () => {
               <ArrowLeft className="w-4 h-4" />
             </Button>
             <div>
-              <h1 className="text-xl font-bold text-gray-900">تعديل المصروف</h1>
+              <h1 className="text-2xl font-bold text-gray-900">تعديل المصروف</h1>
               <p className="text-sm text-gray-600 mt-1">
                 رقم المصروف: {(expenseData as any)?.expenseNumber}
               </p>
@@ -159,7 +162,7 @@ const ExpenseEdit: React.FC = () => {
           <Button
             onClick={handleSubmit}
             disabled={updateMutation.isPending}
-            className="bg-blue-600 hover:bg-blue-700 text-white"
+            className="bg-primary-600 hover:bg-primary-700 text-white"
           >
             <Save className="w-4 h-4 ml-2" />
             {updateMutation.isPending ? 'جاري الحفظ...' : 'حفظ التغييرات'}
@@ -205,12 +208,30 @@ const ExpenseEdit: React.FC = () => {
                   error={errors.amount}
                 />
 
-                <Input
-                  label="وسيلة الدفع"
-                  value={formData.paymentMethod}
-                  onChange={(e) => handleInputChange('paymentMethod', e.target.value)}
-                  placeholder="نقدي، تحويل بنكي، إلخ..."
-                />
+                <div className="space-y-3">
+                  <Input
+                    label="وسيلة الدفع"
+                    value={formData.paymentMethod}
+                    onChange={(e) => {
+                      handleInputChange('paymentMethod', e.target.value);
+                      setAccountId('');
+                    }}
+                    placeholder="نقدي، تحويل بنكي، إلخ..."
+                    list="expense-methods"
+                  />
+                  <datalist id="expense-methods">
+                    {['نقدي', 'تحويل بنكي', 'بطاقة', 'محفظة إلكترونية'].map((m) => (
+                      <option key={m} value={m} />
+                    ))}
+                  </datalist>
+                  <AccountPicker
+                    method={formData.paymentMethod}
+                    value={accountId}
+                    onChange={setAccountId}
+                    label="يُدفع من حساب"
+                    helper={accountTypeOf(formData.paymentMethod) === 'CASH' ? 'لو لك وردية مفتوحة يُخصم من درجها بدلاً من الخزنة.' : undefined}
+                  />
+                </div>
 
                 <DatePicker
                   label="تاريخ المصروف *"
@@ -251,7 +272,7 @@ const ExpenseEdit: React.FC = () => {
               <Button
                 type="submit"
                 disabled={updateMutation.isPending}
-                className="bg-blue-600 hover:bg-blue-700 text-white"
+                className="bg-primary-600 hover:bg-primary-700 text-white"
               >
                 {updateMutation.isPending ? 'جاري الحفظ...' : 'حفظ التغييرات'}
               </Button>
@@ -259,7 +280,7 @@ const ExpenseEdit: React.FC = () => {
           </form>
         </Card>
       </div>
-    </Layout>
+    </>
   );
 };
 

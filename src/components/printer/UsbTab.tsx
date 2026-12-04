@@ -34,9 +34,7 @@ export function UsbTab() {
   const handleDetectUSB = async () => {
     setIsDetecting(true);
     try {
-      console.log('[USB] Detecting USB devices...');
       const devices = await invoke<string[]>('list_usb_devices');
-      console.log('[USB] Found devices:', devices);
 
       // Parse devices
       // Windows: "Printer: Xprinter XP-360B"
@@ -128,6 +126,7 @@ export function UsbTab() {
           <div className="flex-1">
             <h3 className="text-lg font-bold text-gray-900 mb-2">
               الطباعة المباشرة عبر USB (TSPL)
+              <span className="mr-2 rounded-full bg-gray-100 px-2 py-0.5 align-middle text-xs font-medium text-gray-600">لهذا الجهاز فقط</span>
             </h3>
             <p className="text-sm text-gray-700">
               للطباعة المباشرة على طابعات الباركود (Xprinter, TSC, Zebra) بدون استخدام نظام الطباعة.
@@ -155,7 +154,7 @@ export function UsbTab() {
               onChange={(e) => handleToggleNativeUSB(e.target.checked)}
               className="sr-only peer"
             />
-            <div className="w-14 h-7 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:right-[4px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-blue-600"></div>
+            <div className="w-14 h-7 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:right-[4px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-primary-600"></div>
           </label>
         </div>
 

@@ -231,7 +231,7 @@ const VerifyOTP: React.FC = () => {
             لم تستلم الرمز؟ تحقق من مجلد الرسائل المزعجة أو{' '}
             <button
               type="button"
-              className="text-blue-600 hover:text-blue-700 font-medium"
+              className="text-blue-600 hover:text-primary-700 font-medium"
               onClick={handleResendOTP}
               disabled={isResending || timeLeft > 240}
             >

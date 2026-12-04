@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useDialog } from "../ui/useDialog";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
@@ -9,7 +10,8 @@ import { useSessionAuthStore } from "../../stores/sessionAuthStore";
 import { printReceipt } from "../../services/printService";
 import { formatCurrency } from "../../utils/currencyUtils";
 import { formatTableDate, toLocalDay } from "../../utils/dateUtils";
-import { METHOD, apiError } from "./paymentLabels";
+import { METHOD, PAYMENT_METHODS, apiError } from "./paymentLabels";
+import AccountPicker from "../common/AccountPicker";
 
 interface Props {
   client: { id: number; name: string; phone?: string | null } | null;
@@ -24,6 +26,7 @@ const money = (v: number) => Math.round(v * 100) / 100;
  * Shows where the money will go before saving, and where it went after.
  */
 const CollectFromClientModal: React.FC<Props> = ({ client, onClose, companyId }) => {
+  const panelRef = useDialog<HTMLDivElement>(true, onClose);
   const queryClient = useQueryClient();
   const { company, user } = useSessionAuthStore() as any;
   const shift = useCurrentShift(companyId);
@@ -32,6 +35,10 @@ const CollectFromClientModal: React.FC<Props> = ({ client, onClose, companyId })
   const [date, setDate] = useState(toLocalDay(new Date()));
   const [reference, setReference] = useState("");
   const [notes, setNotes] = useState("");
+  const [accountId, setAccountId] = useState("");
+  const [chequeNumber, setChequeNumber] = useState("");
+  const [chequeBank, setChequeBank] = useState("");
+  const [chequeDue, setChequeDue] = useState("");
   const [result, setResult] = useState<CollectFromClientResult | null>(null);
   const amountRef = useRef<HTMLInputElement>(null);
 
@@ -50,6 +57,10 @@ const CollectFromClientModal: React.FC<Props> = ({ client, onClose, companyId })
     setDate(toLocalDay(new Date()));
     setReference("");
     setNotes("");
+    setAccountId("");
+    setChequeNumber("");
+    setChequeBank("");
+    setChequeDue("");
     setResult(null);
   }, [client?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -84,7 +95,13 @@ const CollectFromClientModal: React.FC<Props> = ({ client, onClose, companyId })
         ? `أكبر من المستحق على الفواتير (${formatCurrency(owed)})`
         : date > today
           ? "لا يمكن أن يكون التاريخ في المستقبل"
-          : "";
+          : method === "CHECK" && !chequeNumber.trim()
+            ? "اكتب رقم الشيك"
+            : method === "CHECK" && !chequeBank.trim()
+              ? "اكتب بنك الشيك"
+              : method === "CHECK" && !chequeDue
+                ? "اختر تاريخ استحقاق الشيك"
+                : "";
   const blockedByShift = method === "CASH" && !shift.isLoading && !shift.data?.hasOpenShift;
 
   const collect = useMutation({
@@ -96,6 +113,11 @@ const CollectFromClientModal: React.FC<Props> = ({ client, onClose, companyId })
         paymentDate: date,
         reference: reference.trim() || undefined,
         notes: notes.trim() || undefined,
+        ...(method === "CHECK"
+          ? { chequeNumber: chequeNumber.trim(), chequeBank: chequeBank.trim(), chequeDueDate: chequeDue }
+          : accountId
+            ? { accountId }
+            : {}),
       }),
     onSuccess: res => {
       setResult(res.data);
@@ -149,7 +171,7 @@ const CollectFromClientModal: React.FC<Props> = ({ client, onClose, companyId })
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="collect-title">
       <div className="absolute inset-0 bg-black/50" onClick={onClose} />
-      <div className="relative flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl bg-white shadow-xl sm:rounded-2xl">
+      <div ref={panelRef} tabIndex={-1} className="relative flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl bg-white shadow-xl outline-none sm:rounded-2xl">
         <div className="flex items-start justify-between gap-3 border-b border-gray-100 px-5 py-4">
           <div className="min-w-0">
             <h3 id="collect-title" className="text-lg font-bold text-gray-900">
@@ -258,8 +280,8 @@ const CollectFromClientModal: React.FC<Props> = ({ client, onClose, companyId })
                     {amount && value > owed + 0.005 && <p className="mt-1 text-xs text-red-600">{error}</p>}
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label="طريقة الدفع">
-                    {(Object.keys(METHOD) as PaymentMethodCode[]).map(code => {
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-5" role="radiogroup" aria-label="طريقة الدفع">
+                    {PAYMENT_METHODS.map(code => {
                       const m = METHOD[code];
                       const Icon = m.icon;
                       return (
@@ -268,7 +290,10 @@ const CollectFromClientModal: React.FC<Props> = ({ client, onClose, companyId })
                           type="button"
                           role="radio"
                           aria-checked={method === code}
-                          onClick={() => setMethod(code)}
+                          onClick={() => {
+                            setMethod(code);
+                            setAccountId("");
+                          }}
                           className={`flex items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-xs font-medium transition sm:text-sm ${
                             method === code ? "border-primary-500 bg-primary-50 text-primary-800 ring-1 ring-primary-500" : "border-gray-200 text-gray-700 hover:border-gray-300"
                           }`}
@@ -291,6 +316,31 @@ const CollectFromClientModal: React.FC<Props> = ({ client, onClose, companyId })
                       </span>
                     </p>
                   )}
+
+                  {method === "CHECK" && (
+                    <div className="grid gap-3 rounded-xl border border-gray-200 bg-gray-50 p-3 sm:grid-cols-3">
+                      <div>
+                        <label htmlFor="collect-chq-no" className="mb-1 block text-xs font-medium text-gray-700">
+                          رقم الشيك
+                        </label>
+                        <input id="collect-chq-no" dir="ltr" value={chequeNumber} maxLength={40} onChange={e => setChequeNumber(e.target.value)} className={`${field} bg-white`} />
+                      </div>
+                      <div>
+                        <label htmlFor="collect-chq-bank" className="mb-1 block text-xs font-medium text-gray-700">
+                          البنك
+                        </label>
+                        <input id="collect-chq-bank" value={chequeBank} maxLength={80} onChange={e => setChequeBank(e.target.value)} className={`${field} bg-white`} />
+                      </div>
+                      <div>
+                        <label htmlFor="collect-chq-due" className="mb-1 block text-xs font-medium text-gray-700">
+                          تاريخ الاستحقاق
+                        </label>
+                        <input id="collect-chq-due" type="date" value={chequeDue} onChange={e => setChequeDue(e.target.value)} className={`${field} bg-white`} />
+                      </div>
+                      <p className="text-xs text-gray-500 sm:col-span-3">شيك واحد يسدد الفواتير أدناه الآن، ويدخل المبلغ البنك عند صرفه. لو ارتد ترجع الفواتير مستحقة.</p>
+                    </div>
+                  )}
+                  {method !== "CHECK" && method !== "CASH" && <AccountPicker method={method} value={accountId} onChange={setAccountId} label="يدخل في حساب" />}
 
                   {/* where it goes */}
                   <div>

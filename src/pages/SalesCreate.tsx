@@ -1,8 +1,20 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from "react";
+import ShortStockModal, { type ShortStock } from "../components/sales/ShortStockModal";
+import PosToolbar from "../components/pos/PosToolbar";
+import PosProductGrid from "../components/pos/PosProductGrid";
+import NoShiftBanner from "../components/pos/NoShiftBanner";
+import HoldSaleModal from "../components/pos/HoldSaleModal";
+import SaleConfirmModal, { type SaleConfirmSummary } from "../components/pos/SaleConfirmModal";
+import PosCart from "../components/pos/PosCart";
+import PosMobileBar from "../components/pos/PosMobileBar";
+import PosTabs from "../components/pos/PosTabs";
+import { MAX_POS_TABS, tabLabel, type PosTab } from "../components/pos/tabs";
+import { ConfirmDialog } from "../components/ui";
+import { lineKey, originalPrice, piecesOf, type ProductPack, type SaleItem } from "../components/pos/cart";
+import { useWarehouses } from "../hooks/api/useWarehouses";
 import { useNavigate, useLocation } from "react-router-dom";
-import { ArrowRight, X, ShoppingCart, Plus, Minus, Trash2, Search, Package, AlertTriangle, PauseCircle, ListRestart, Keyboard } from "lucide-react";
-import { Layout } from "../components/layout";
-import { Button, Input, Select, Modal } from "../components/ui";
+import { X, PauseCircle, ListRestart } from "lucide-react";
+import { Button, Input, Select } from "../components/ui";
 import { useSessionAuthStore } from "../stores/sessionAuthStore";
 import { useCreateSale } from "../hooks/api/useSales";
 import { useCreateClient, useClientBalance } from "../hooks/api/useClients";
@@ -14,21 +26,18 @@ import { useCategories } from "../hooks/api/useCategories";
 import { useActiveTaxSettings } from "../hooks/api/useTax";
 import { productService } from "../services/productService";
 import { useForm } from "react-hook-form";
-import { formatCurrency, formatNumber } from "../utils/currencyUtils";
+import { formatCurrency } from "../utils/currencyUtils";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import toast from "react-hot-toast";
 import { printReceipt } from "../services/printService";
-import AfterSalePrintMenu from "../components/printer/AfterSalePrintMenu";
 import { AFTER_SALE_OPTIONS, getAfterSaleMode, setAfterSaleMode, type AfterSaleMode } from "../utils/afterSalePrint";
 import { saleToReceiptData } from "../services/receiptHtmlTemplate";
 import { PrintReceiptPreview } from "../components/printer/PrintReceiptPreview";
 import { usePrinterConfigStore } from "../stores/printerConfigStore";
 import { companyService } from "../services/companyService";
-import QtyInput from "../components/ui/QtyInput";
-import LinePrice from "../components/sales/LinePrice";
 import { NEGOTIATION_WARN_PERCENT, priceGap } from "../utils/negotiation";
-import { addQty, allowsDecimal, cartCountLabel, formatQty, normalizeDigits, qtyTimes, toQty, unitOf } from "../utils/quantity";
+import { addQty, allowsDecimal, cartCountLabel, formatQty, normalizeDigits, qtyTimes, subQty, toQty, unitOf } from "../utils/quantity";
 import { MAX_SPLIT_PARTS, SPLIT_PART_METHODS, partsLabel, type SplitPartMethod } from "../utils/paymentMethods";
 import { useQueryClient } from "@tanstack/react-query";
 import HeldSalesModal, { heldSalesKey, useHeldSales } from "../components/sales/HeldSalesModal";
@@ -87,48 +96,19 @@ const saleSchema = saleBaseSchema
     path: ["newClientPhone"],
   });
 
-interface SaleItem {
-  productId: number;
-  productName: string;
-  quantity: number;
-  unitPrice: number;
-  /** The product's default (retail) price, so the line can be repriced when the list changes */
-  basePrice: number;
-  total: number;
-  stock: number;
-  /** Sold by weight / length: fractional quantity allowed */
-  allowDecimalQty?: boolean;
-  unit?: string | null;
-  /** Sold as a pack (carton of 12 ...): quantity = packs, unitPrice = price of one pack */
-  packId?: string | null;
-  packName?: string | null;
-  packFactor?: number | null;
-  /** The product's packs, to switch the line between piece and pack */
-  packs?: ProductPack[];
-  /** The product sold by the piece (price, weighed or not), to switch a pack line back */
-  piece?: { sellingPrice: number; allowDecimalQty: boolean };
-  /** A manager agreed another price with the customer: unitPrice is that price, listPrice the original */
-  negotiated?: boolean;
-  listPrice?: number;
+
+interface SaleScreenProps {
+  tabId: number;
+  /** the tab on screen: only it takes the scanner, the keyboard shortcuts and the focus */
+  active: boolean;
+  /** the first tab takes products sent from the products list ("إضافة للفاتورة") */
+  prefill: boolean;
+  onSummary: (tabId: number, s: Pick<PosTab, "count" | "total" | "client">) => void;
+  onLeave: () => void;
 }
 
-/** The line's price before any negotiation */
-const originalPrice = (item: SaleItem) => (item.negotiated ? item.listPrice ?? item.unitPrice : item.unitPrice);
-
-interface ProductPack {
-  id: string;
-  name: string;
-  factor: number;
-  sellingPrice: number;
-  barcode?: string | null;
-}
-
-/** One cart line per product and pack: pieces and cartons of the same product sit side by side */
-const lineKey = (item: { productId: number | string; packId?: string | null }) => `${item.productId}|${item.packId || ""}`;
-/** Pieces a line takes from stock */
-const piecesOf = (item: SaleItem) => (item.packFactor ? qtyTimes(item.quantity, item.packFactor) : item.quantity);
-
-const SalesCreate: React.FC = () => {
+/** One open sale (one tab of the selling screen) */
+const SaleScreen: React.FC<SaleScreenProps> = ({ tabId, active, prefill, onSummary, onLeave }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const { company, user } = useSessionAuthStore();
@@ -208,6 +188,13 @@ const SalesCreate: React.FC = () => {
   const { data: currentShiftData, isLoading: shiftLoading } = useCurrentShift(companyId || 0);
   const hasOpenShift = !!currentShiftData?.hasOpenShift;
 
+  // Several warehouses: sell from the one picked here; by default the shift register's, else the main one
+  const { multi: multiWarehouse, main: mainWarehouse, active: activeWarehouses } = useWarehouses();
+  // asked for more than the POS warehouse holds: where else it is (several warehouses only)
+  const [shortStock, setShortStock] = useState<ShortStock | null>(null);
+  const [pickedWarehouse, setPickedWarehouse] = useState("");
+  const posWarehouse = multiWarehouse ? pickedWarehouse || currentShiftData?.shift?.register?.warehouseId || mainWarehouse?.id || "" : "";
+
   const {
     data: productsData,
     fetchNextPage,
@@ -218,6 +205,7 @@ const SalesCreate: React.FC = () => {
     limit: 50,
     search: debouncedProductSearch || undefined,
     categoryId: selectedCategory || undefined,
+    ...(posWarehouse && { warehouseId: posWarehouse }),
   });
 
   const { data: categoriesData } = useCategories({
@@ -374,7 +362,7 @@ const SalesCreate: React.FC = () => {
 
     try {
       // Use authenticated productService
-      const result = await productService.findByBarcode(barcode, companyId);
+      const result = await productService.findByBarcode(barcode, companyId, posWarehouse || undefined);
 
       // apiClient returns response.data. Backend wraps as:
       //   { msg, status, data: { success: true, data: <product> } }   — on hit
@@ -482,8 +470,21 @@ const SalesCreate: React.FC = () => {
       .reduce((sum, item) => addQty(sum, piecesOf(item)), 0);
     const piecesFor = (qty: number) => (pack ? qtyTimes(qty, pack.factor) : qty);
     const fits = (qty: number) => addQty(otherPieces, piecesFor(qty)) <= stock;
-    const notEnough = () =>
+    const notEnough = (qty: number) => {
+      if (multiWarehouse) {
+        const need = Math.max(subQty(addQty(otherPieces, piecesFor(qty)), stock), 0) || 1;
+        setShortStock({
+          product: { id: product.id, name: product.name, unit: product.unit, allowDecimalQty: product.allowDecimalQty },
+          need,
+          retry: (moved) => {
+            const more = addQty(stock, moved);
+            addItem({ ...product, currentStock: more, stockQuantity: more }, labelQty, pack);
+          },
+        });
+        return;
+      }
       toast.error(`لا يكفي المخزون - المتاح: ${formatQty(Math.max(0, stock - otherPieces), unitOf(product))}`, { id: "pos-scan" });
+    };
 
     // A product without a selling price can't be sold until it is priced
     if (!pack && !(priceFor(product.id, product.sellingPrice) > 0)) {
@@ -495,7 +496,7 @@ const SalesCreate: React.FC = () => {
     if (labelQty && labelQty > 0 && !pack) {
       const newQuantity = addQty(existingItem?.quantity || 0, labelQty);
       if (!fits(newQuantity)) {
-        notEnough();
+        notEnough(newQuantity);
         return false;
       }
       if (existingItem) {
@@ -529,7 +530,7 @@ const SalesCreate: React.FC = () => {
 
     const newQuantity = existingItem ? addQty(existingItem.quantity, 1) : weighed && !pack ? Math.min(1, stock - otherPieces) : 1;
     if (newQuantity <= 0 || !fits(newQuantity)) {
-      notEnough();
+      notEnough(newQuantity > 0 ? newQuantity : 1);
       return false;
     }
 
@@ -601,7 +602,7 @@ const SalesCreate: React.FC = () => {
   // selected products may not be part of whatever page/search is loaded here.
   const bulkPrefillDoneRef = useRef(false);
   useEffect(() => {
-    if (bulkPrefillDoneRef.current) return;
+    if (!prefill || bulkPrefillDoneRef.current) return;
     const bulkIds = (location.state as any)?.bulkProductIds as (string | number)[] | undefined;
     if (!bulkIds || bulkIds.length === 0) return;
     if (!companyId) return;
@@ -632,7 +633,7 @@ const SalesCreate: React.FC = () => {
   }, [companyId, location.state]);
 
   // Update a line's quantity (packs for a pack line)
-  const updateQuantity = (key: string, quantity: number) => {
+  const updateQuantity = (key: string, quantity: number, stockOverride?: number) => {
     if (quantity <= 0) {
       removeItem(key);
       return;
@@ -647,12 +648,20 @@ const SalesCreate: React.FC = () => {
       // Prefer live stock from the loaded product list, but fall back to the
       // stock captured when the item was added (e.g. via barcode scan for a
       // product not present in the currently loaded product page).
-      const stock = getProductStock(currentItem.productId) ?? currentItem.stock ?? 0;
+      const stock = stockOverride ?? getProductStock(currentItem.productId) ?? currentItem.stock ?? 0;
       const otherPieces = itemsRef.current
         .filter(item => item.productId === currentItem.productId && lineKey(item) !== key)
         .reduce((sum, item) => addQty(sum, piecesOf(item)), 0);
       const pieces = currentItem.packFactor ? qtyTimes(quantity, currentItem.packFactor) : quantity;
       if (addQty(otherPieces, pieces) > stock) {
+        if (multiWarehouse) {
+          setShortStock({
+            product: { id: String(currentItem.productId), name: currentItem.productName, unit: currentItem.unit, allowDecimalQty: (currentItem as any).allowDecimalQty },
+            need: subQty(addQty(otherPieces, pieces), stock),
+            retry: (moved) => updateQuantity(key, quantity, addQty(stock, moved)),
+          });
+          return;
+        }
         // one message per line, not one per key typed
         toast.error(`الكمية المطلوبة تتجاوز المخزون المتاح: ${formatQty(Math.max(0, stock - otherPieces), currentItem.unit)}`, { id: `stock-${key}` });
         return;
@@ -677,10 +686,6 @@ const SalesCreate: React.FC = () => {
   };
 
   // Check if product is already selected (any line: piece or pack)
-  const isProductSelected = (productId: number) => {
-    return items.some(item => item.productId === productId);
-  };
-
   // Pieces of the product in the cart (a carton of 12 counts 12)
   const getSelectedQuantity = (productId: number) => {
     return items.filter(item => item.productId === productId).reduce((sum, item) => addQty(sum, piecesOf(item)), 0);
@@ -723,6 +728,7 @@ const SalesCreate: React.FC = () => {
   const holdDialogOpenRef = useRef(false);
   const selectPaymentRef = useRef<(method: SaleFormData["paymentMethod"]) => void>(() => {});
   useEffect(() => {
+    if (!active) return;
     const onKey = (e: KeyboardEvent) => {
       // the hold dialogs own the keyboard while open
       if (holdDialogOpenRef.current) return;
@@ -766,7 +772,7 @@ const SalesCreate: React.FC = () => {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [handleShowConfirm, showConfirmModal, showPrintModal, createSaleMutation.isPending]);
+  }, [active, handleShowConfirm, showConfirmModal, showPrintModal, createSaleMutation.isPending]);
 
   // Handle sale submission
   const handleSaleSubmit = useCallback(async (data: SaleFormData) => {
@@ -837,6 +843,7 @@ const SalesCreate: React.FC = () => {
         // receiptNumber will be auto-generated by backend
         clientId: clientId,
         paymentMethod: data.paymentMethod,
+        ...(posWarehouse && { warehouseId: posWarehouse }),
         saleDate: new Date().toISOString(),
         items: items.map(item => ({
           productId: String(item.productId), // Convert to string as backend expects
@@ -969,7 +976,7 @@ const SalesCreate: React.FC = () => {
       // The sale/client mutations already showed the server's message
       console.error("[SalesCreate] Error creating sale:", error);
     }
-  }, [items, createSaleMutation, createClientMutation, companyId, roundedTotal, changeDue, discountAmount, received, selectedClient, selectedPriceList, listIsDefault, listPricesLoading, listPrices,
+  }, [items, posWarehouse, createSaleMutation, createClientMutation, companyId, roundedTotal, changeDue, discountAmount, received, selectedClient, selectedPriceList, listIsDefault, listPricesLoading, listPrices,
     splitRows, splitPaid, splitRest, splitCash, takesCash]);
   // A form that does not pass validation must say why (it used to do nothing at all)
   const handleInvalid = (formErrors: Record<string, any>) => {
@@ -1156,6 +1163,12 @@ const SalesCreate: React.FC = () => {
 
   // The sale area fills the window down to its bottom edge, so the total and the pay button
   // are always on screen (whatever sits above it: shift warning, shortcuts line...)
+  // phones: one screen at a time (products, or cart and payment)
+  const [mobileView, setMobileView] = useState<"products" | "cart">("products");
+  const showMobileView = (v: "products" | "cart") => {
+    setMobileView(v);
+    window.scrollTo({ top: 0 });
+  };
   const posGridRef = useRef<HTMLDivElement>(null);
   const [posHeight, setPosHeight] = useState<number | null>(null);
   useEffect(() => {
@@ -1168,16 +1181,23 @@ const SalesCreate: React.FC = () => {
       const top = el.getBoundingClientRect().top + window.scrollY;
       setPosHeight(Math.max(420, Math.floor(window.innerHeight - top - 12)));
     };
+    if (!active) return; // a hidden tab has no size; it fits itself when shown
     fit();
     window.addEventListener("resize", fit);
     return () => window.removeEventListener("resize", fit);
-  }, [hasOpenShift, shiftLoading]);
+  }, [active, hasOpenShift, shiftLoading]);
 
-  // The menu is not needed while selling: fold the sidebar to its icon rail, give it back on leaving
+  // Back on this tab: the scanner types into its barcode box
   useEffect(() => {
-    useUIStore.getState().setPosFold(true);
-    return () => useUIStore.getState().setPosFold(false);
-  }, []);
+    if (active) setTimeout(() => barcodeInputRef.current?.focus(), 50);
+  }, [active]);
+
+  // What the tab shows: customer, lines, total
+  const summaryClient =
+    clientType === "existing" ? selectedClient?.name : clientType === "new" ? watch("newClientName")?.trim() || undefined : undefined;
+  useEffect(() => {
+    onSummary(tabId, { count: items.length, total: roundedTotal, client: summaryClient });
+  }, [onSummary, tabId, items.length, roundedTotal, summaryClient]);
 
   // Back to the barcode box after a click in the cart, so the next scan is not lost
   const focusScan = () =>
@@ -1186,9 +1206,7 @@ const SalesCreate: React.FC = () => {
     }, 0);
 
   // Handle cancel
-  const handleCancel = useCallback(() => {
-    navigate('/sales');
-  }, [navigate]);
+  const handleCancel = onLeave;
 
 
 
@@ -1202,117 +1220,55 @@ const SalesCreate: React.FC = () => {
   }));
 
   // Category options for filter
-  const categoryOptions = [
-    { value: "", label: "جميع الفئات" },
-    ...((categoriesData as any)?.data?.list || []).map((category: any) => ({
-      value: category.id,
-      label: category.name,
-    })),
-  ];
+  // what the confirm dialog shows (components/pos/SaleConfirmModal)
+  const negotiatedLines = items.filter((i) => i.negotiated);
+  const confirmSummary: SaleConfirmSummary = {
+    client: clientType === "cash" ? "عميل نقدي" : clientType === "new" ? `${watch("newClientName") || "-"} (جديد)` : selectedClient?.name || "لم يُختر عميل",
+    payment: isSplit
+      ? partsLabel(splitRows.map((r) => ({ method: r.method, amount: splitAmount(r.amount) })).filter((r) => r.amount > 0))
+      : ({ CASH: "نقدي", CARD: "بطاقة", MOBILE_WALLET: "محفظة", CREDIT: "آجل", SPLIT: "تقسيم" } as Record<string, string>)[watch("paymentMethod")],
+    priceList: priceLists.length > 1 && selectedPriceList ? selectedPriceList.name : undefined,
+    itemCount: items.length,
+    qtyLabel: cartCountLabel(items),
+    negotiated: negotiatedLines.length
+      ? {
+          count: negotiatedLines.length,
+          far: negotiatedLines.filter((i) => Math.abs(priceGap(i.unitPrice, originalPrice(i))) > NEGOTIATION_WARN_PERCENT + 1e-9).length,
+          diff: negotiatedLines.reduce((sum, i) => sum + qtyTimes(i.quantity, i.unitPrice) - qtyTimes(i.quantity, originalPrice(i)), 0),
+          warnPercent: NEGOTIATION_WARN_PERCENT,
+        }
+      : undefined,
+    discount: discountAmount,
+    tax: taxAmount,
+    total,
+    splitRest: isSplit ? splitRest : undefined,
+    cash: takesCash && changeDue !== null && changeDue >= 0 ? { received: Number(received), change: changeDue } : undefined,
+    credit:
+      watch("paymentMethod") === "CREDIT"
+        ? { paid: Math.min(Number(watch("paidAmount")) || 0, roundedTotal), rest: Math.max(roundedTotal - (Number(watch("paidAmount")) || 0), 0) }
+        : undefined,
+  };
 
   return (
-    <Layout compact>
+    <>
       <div className="w-full space-y-3">
         {/* One header row: back, scan box, options. The work area gets the rest of the screen. */}
-        <div className="flex items-center gap-2">
-          <Button
-            variant="ghost"
-            onClick={() => navigate('/sales')}
-            title="العودة إلى المبيعات"
-            className="flex-shrink-0 px-2 text-gray-600 hover:text-gray-900"
-          >
-            <ArrowRight className="w-5 h-5" />
-          </Button>
-          <h1 className="hidden flex-shrink-0 text-lg font-bold text-gray-900 xl:block">بيع جديد</h1>
-          <form onSubmit={handleBarcodeSubmit} className="flex min-w-0 flex-1 gap-2">
-            <input
-              ref={barcodeInputRef}
-              type="text"
-              value={barcodeInput}
-              onChange={(e) => setBarcodeInput(e.target.value)}
-              placeholder="امسح الباركود أو اكتبه ثم Enter (F2)"
-              className="min-w-0 flex-1 rounded-lg border border-gray-300 px-4 py-2.5 text-right text-base focus:border-primary-500 focus:ring-2 focus:ring-primary-500"
-              autoFocus
-            />
-            <Button
-              type="submit"
-              disabled={!barcodeInput.trim()}
-              className="flex-shrink-0 bg-primary-600 px-5 hover:bg-primary-700"
-            >
-              إضافة
-            </Button>
-          </form>
-          <details className="relative flex-shrink-0">
-            <summary
-              title="اختصارات لوحة المفاتيح"
-              className="flex h-10 cursor-pointer list-none items-center gap-1 rounded-lg border border-gray-200 bg-white px-2.5 text-sm text-gray-600 hover:bg-gray-50 [&::-webkit-details-marker]:hidden"
-            >
-              <Keyboard className="h-4 w-4" />
-            </summary>
-            <div className="absolute left-0 top-12 z-40 w-64 rounded-lg border border-gray-200 bg-white p-3 text-sm shadow-lg">
-              <p className="mb-2 font-semibold text-gray-800">اختصارات لوحة المفاتيح</p>
-              <ul className="space-y-1 text-gray-600">
-                {[
-                  ["F2", "خانة الباركود"],
-                  ["F3", "البحث عن منتج"],
-                  ["F4", "تعليق الفاتورة"],
-                  ["F6", "نقدي"],
-                  ["F7", "بطاقة"],
-                  ["F8", "محفظة"],
-                  ["F9", "آجل"],
-                  ["F10", "تقسيم الدفع"],
-                  ["Ctrl+Enter", "إتمام البيع"],
-                ].map(([key, label]) => (
-                  <li key={key} className="flex justify-between">
-                    <span>{label}</span>
-                    <kbd className="rounded border border-gray-300 bg-gray-50 px-1.5 text-xs font-mono">{key}</kbd>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </details>
-          <AfterSalePrintMenu value={afterSaleMode} onChange={changeAfterSaleMode} />
-          <label
-            className="hidden flex-shrink-0 cursor-pointer select-none items-center gap-1 text-xs text-gray-500 lg:flex"
-            title="عند الإيقاف يُحفظ البيع مباشرة بدون نافذة التأكيد (Ctrl+Enter للحفظ)"
-          >
-            <input
-              type="checkbox"
-              checked={!skipConfirm}
-              onChange={(e) => toggleSkipConfirm(!e.target.checked)}
-            />
-            تأكيد قبل الحفظ
-          </label>
-          <Button
-            onClick={handleCancel}
-            variant="outline"
-            className="flex-shrink-0 text-gray-600 hover:text-gray-900"
-          >
-            <X className="w-4 h-4 ml-1" />
-            إلغاء
-          </Button>
-        </div>
+        <PosToolbar
+          onBack={onLeave}
+          warehouseId={posWarehouse}
+          onWarehouse={setPickedWarehouse}
+          barcodeRef={barcodeInputRef}
+          barcode={barcodeInput}
+          onBarcode={setBarcodeInput}
+          onBarcodeSubmit={handleBarcodeSubmit}
+          afterSaleMode={afterSaleMode}
+          onAfterSaleMode={changeAfterSaleMode}
+          confirmBeforeSave={!skipConfirm}
+          onConfirmBeforeSave={(on) => toggleSkipConfirm(!on)}
+          onCancel={handleCancel}
+        />
 
-        {/* No open shift: the sale is still allowed, but its cash is not counted in any drawer */}
-        {!shiftLoading && !hasOpenShift && (
-          <div className="flex items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2">
-            <div className="flex items-center gap-2 text-amber-800">
-              <AlertTriangle className="w-5 h-5 flex-shrink-0" />
-              <span className="text-sm">
-                لا توجد وردية مفتوحة لك. يمكنك البيع، لكن نقدية هذه المبيعات لن تُحسب في أي درج نقدية.
-              </span>
-            </div>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => navigate("/shifts")}
-              className="flex-shrink-0 border-amber-400 text-amber-800 hover:bg-amber-100"
-            >
-              فتح وردية
-            </Button>
-          </div>
-        )}
+        {!shiftLoading && !hasOpenShift && <NoShiftBanner onOpenShift={() => navigate("/shifts")} />}
 
         {/* POS Layout - Products Left, Cart Right */}
         <form
@@ -1328,324 +1284,49 @@ const SalesCreate: React.FC = () => {
           >
 
             {/* Products: wide screens = products | cart | payment; smaller = products | (cart over payment) */}
-            <div className="flex min-h-0 flex-col overflow-hidden rounded-lg border border-gray-200 bg-white lg:col-span-6 xl:col-span-4 2xl:col-span-5">
-              {/* Category Tabs */}
-              <div className="flex-shrink-0 border-b border-gray-200 bg-gray-50 p-2">
-                <div className="flex gap-2 overflow-x-auto scrollbar-thin">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedCategory("")}
-                    className={`px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-all ${
-                      selectedCategory === ""
-                        ? "bg-primary-600 text-white"
-                        : "bg-white text-gray-600 hover:bg-gray-100 border border-gray-200"
-                    }`}
-                  >
-                    الكل
-                  </button>
-                  {(categoriesData as any)?.data?.list?.map((category: any) => (
-                    <button
-                      key={category.id}
-                      type="button"
-                      onClick={() => setSelectedCategory(category.id)}
-                      className={`px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-all ${
-                        selectedCategory === category.id
-                          ? "bg-primary-600 text-white"
-                          : "bg-white text-gray-600 hover:bg-gray-100 border border-gray-200"
-                      }`}
-                    >
-                      {category.name}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Search */}
-              <div className="flex-shrink-0 p-3 border-b border-gray-100">
-                <div className="relative">
-                  <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                  <input
-                    type="text"
-                    ref={productSearchRef}
-                    placeholder="البحث عن منتج... (F3)"
-                    value={productSearch}
-                    onChange={(e) => setProductSearch(e.target.value)}
-                    className="w-full pr-10 pl-4 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-                  />
-                </div>
-              </div>
-
-              {/* Products Grid */}
-              <div className="flex-1 overflow-y-auto p-3">
-                {productOptions.length > 0 ? (
-                  <div className="grid grid-cols-2 gap-2 2xl:grid-cols-3">
-                    {productOptions.map((option) => {
-                      const isSelected = isProductSelected(option.product.id);
-                      const selectedQuantity = getSelectedQuantity(option.product.id);
-                      const stock = option.product.currentStock || option.product.stockQuantity;
-                      const isOutOfStock = stock <= 0;
-                      const isMaxReached = selectedQuantity >= stock;
-                      // no selling price yet: shown, but can't be added (and says why)
-                      const cardPrice = priceFor(option.product.id, option.product.sellingPrice);
-                      const noPrice = !(cardPrice > 0);
-
-                      return (
-                        <button
-                          key={option.value}
-                          type="button"
-                          onClick={() => {
-                            addItem(option.product);
-                            focusScan();
-                          }}
-                          disabled={isOutOfStock}
-                          aria-disabled={noPrice}
-                          title={noPrice ? "بدون سعر: حدّد سعره من قوائم الأسعار" : undefined}
-                          className={`relative p-3 rounded-lg border text-right transition-all duration-200 ${
-                            noPrice
-                              ? "border-dashed border-gray-300 bg-gray-50 cursor-not-allowed"
-                              : isSelected
-                              ? isMaxReached
-                                ? "border-amber-400 bg-gradient-to-br from-amber-50 to-orange-50 shadow-md shadow-amber-100"
-                                : "border-primary-400 bg-gradient-to-br from-primary-50 to-green-50 shadow-md shadow-primary-100"
-                              : isOutOfStock
-                              ? "border-gray-200 bg-gray-100 opacity-50 cursor-not-allowed"
-                              : "border-gray-200 hover:border-gray-300 hover:shadow-sm bg-white"
-                          }`}
-                        >
-                          {/* Selected Badge - Modern Style */}
-                          {isSelected && (
-                            <div className={`absolute -top-2 -right-2 px-2 py-0.5 text-white text-xs rounded-md font-bold shadow-sm flex items-center gap-1 ${
-                              isMaxReached
-                                ? "bg-gradient-to-r from-amber-500 to-orange-500"
-                                : "bg-gradient-to-r from-primary-500 to-green-500"
-                            }`}>
-                              <span>×{selectedQuantity}</span>
-                            </div>
-                          )}
-
-                          {/* Checkmark indicator */}
-                          {isSelected && !isMaxReached && (
-                            <div className="absolute top-2 left-2 w-4 h-4 bg-primary-500 rounded-full flex items-center justify-center">
-                              <svg className="w-2.5 h-2.5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                              </svg>
-                            </div>
-                          )}
-
-                          {/* Max reached indicator */}
-                          {isMaxReached && isSelected && (
-                            <div className="absolute top-2 left-2 w-4 h-4 bg-amber-500 rounded-full flex items-center justify-center">
-                              <svg className="w-2.5 h-2.5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01" />
-                              </svg>
-                            </div>
-                          )}
-
-                          <div className={`font-medium text-sm truncate mb-1 ${isSelected ? "text-gray-900" : "text-gray-700"}`}>
-                            {option.product.name}
-                          </div>
-                          <div className="flex justify-between items-center">
-                            <span className={`text-xs ${
-                              isMaxReached
-                                ? "text-amber-600 font-medium"
-                                : isSelected
-                                  ? "text-primary-600"
-                                  : "text-gray-500"
-                            }`}>
-                              {formatQty(stock, unitOf(option.product))} متاح
-                            </span>
-                            {noPrice ? (
-                              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">بدون سعر</span>
-                            ) : (
-                              <span className={`font-bold text-sm ${isSelected ? "text-primary-700" : "text-primary-600"}`}>
-                                {formatCurrency(cardPrice)}
-                              </span>
-                            )}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <div className="flex flex-col items-center justify-center h-full text-gray-500">
-                    <Package className="w-12 h-12 mb-2 text-gray-300" />
-                    <p className="text-sm">لا توجد منتجات</p>
-                  </div>
-                )}
-
-                {/* Infinite scroll sentinel + loading indicator */}
-                {productOptions.length > 0 && (
-                  <div ref={productScrollSentinelRef} className="py-3 text-center">
-                    {isFetchingNextPage && (
-                      <span className="text-xs text-gray-400">جاري تحميل المزيد...</span>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
+            <PosProductGrid
+              className={mobileView === "cart" ? "max-md:hidden" : ""}
+              categories={(categoriesData as any)?.data?.list || []}
+              category={selectedCategory}
+              onCategory={setSelectedCategory}
+              searchRef={productSearchRef}
+              search={productSearch}
+              onSearch={setProductSearch}
+              options={productOptions}
+              selectedQty={getSelectedQuantity}
+              priceOf={priceFor}
+              multiWarehouse={multiWarehouse}
+              onAdd={(product) => {
+                addItem(product);
+                focusScan();
+              }}
+              sentinelRef={productScrollSentinelRef}
+              loadingMore={isFetchingNextPage}
+            />
 
             {/* Cart + payment. On wide screens this wrapper disappears and they become two columns. */}
-            <div className="flex min-h-0 flex-col gap-3 lg:col-span-6 xl:contents">
+            <div className={`flex min-h-0 flex-col gap-3 lg:col-span-6 xl:contents ${mobileView === "products" ? "max-md:hidden" : ""}`}>
               {/* Cart: takes all the height it can, scrolls on its own */}
-              <div className="flex min-h-0 flex-1 basis-0 flex-col overflow-hidden rounded-lg border border-gray-200 bg-white xl:col-span-4">
-                <div className="flex flex-shrink-0 items-center justify-between border-b border-gray-200 bg-gray-50 px-3 py-2">
-                  <h3 className="flex items-center gap-1.5 text-base font-semibold text-gray-900">
-                    <ShoppingCart className="h-5 w-5" />
-                    السلة
-                  </h3>
-                  <span className="text-sm text-gray-600">
-                    {items.length === 0
-                      ? "فارغة"
-                      : items.some((i) => i.allowDecimalQty)
-                        ? `${items.length} صنف`
-                        : `${items.length} صنف · ${cartCountLabel(items)}`}
-                  </span>
-                </div>
+              <PosCart
+                items={items}
+                stockOf={(item) => getProductStock(item.productId) ?? item.stock ?? 0}
+                piecesInCart={getSelectedQuantity}
+                canNegotiate={canNegotiate}
+                multiWarehouse={multiWarehouse}
+                onPack={changeLinePack}
+                onPrice={setLinePrice}
+                onQty={updateQuantity}
+                onRemove={removeItem}
+                qtyRef={(key, el) => {
+                  if (el) qtyInputRefs.current.set(key, el);
+                  else qtyInputRefs.current.delete(key);
+                }}
+                onDone={focusScan}
+              />
 
-                <div className="min-h-0 flex-1 overflow-y-auto">
-                  {items.length > 0 ? (
-                    <div className="divide-y divide-gray-100">
-                      {items.map((item) => {
-                        const key = lineKey(item);
-                        const stock = getProductStock(item.productId) ?? item.stock ?? 0;
-                        const productPieces = getSelectedQuantity(item.productId);
-                        // another one of this line (a piece, or a whole pack) would not fit
-                        const isMaxReached = addQty(productPieces, item.packFactor || 1) > stock;
-
-                        return (
-                          <div
-                            key={key}
-                            className={`flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 transition-colors ${isMaxReached ? "bg-amber-50" : "hover:bg-gray-50"}`}
-                          >
-                            {/* name keeps at least ~9rem; on a narrow cart the controls drop to a second line */}
-                            <div className="min-w-[9rem] flex-1">
-                              <p className="truncate text-sm font-medium text-gray-900" title={item.productName}>{item.productName}</p>
-                              {item.packs && item.packs.length > 0 && (
-                                <div role="radiogroup" aria-label="البيع بالقطعة أو بالعبوة" className="mt-1 inline-flex overflow-hidden rounded-md border border-gray-200 text-xs">
-                                  {[{ id: "", label: item.piece?.allowDecimalQty ? item.unit || "وحدة" : "قطعة" }, ...item.packs.map((p) => ({ id: p.id, label: `${p.name} ${formatQty(p.factor)}` }))].map((opt, k) => {
-                                    const selected = (item.packId || "") === opt.id;
-                                    return (
-                                      <button
-                                        key={opt.id || "piece"}
-                                        type="button"
-                                        role="radio"
-                                        aria-checked={selected}
-                                        onClick={() => {
-                                          changeLinePack(key, opt.id);
-                                          focusScan();
-                                        }}
-                                        className={`px-2 py-1 font-medium transition-colors ${k > 0 ? "border-r border-gray-200" : ""} ${
-                                          selected ? "bg-primary-600 text-white" : "bg-white text-gray-600 hover:bg-gray-50"
-                                        }`}
-                                      >
-                                        {opt.label}
-                                      </button>
-                                    );
-                                  })}
-                                </div>
-                              )}
-                              <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-gray-500">
-                                <LinePrice
-                                  price={item.unitPrice}
-                                  original={originalPrice(item)}
-                                  suffix={item.packName ? ` / ${item.packName}` : item.allowDecimalQty && item.unit ? ` / ${item.unit}` : ""}
-                                  editable={canNegotiate}
-                                  onChange={(price) => setLinePrice(key, price)}
-                                  onDone={focusScan}
-                                />
-                                {item.packFactor ? <span className="whitespace-nowrap text-gray-400">= {formatQty(piecesOf(item), item.piece?.allowDecimalQty ? item.unit : "قطعة")}</span> : null}
-                                {isMaxReached && <span className="whitespace-nowrap text-amber-600">· آخر الكمية</span>}
-                              </p>
-                            </div>
-                            <div className="mr-auto flex flex-shrink-0 items-center gap-2">
-                            <div className="flex items-center gap-1">
-                              {!item.allowDecimalQty && (
-                                <button
-                                  type="button"
-                                  aria-label="إنقاص الكمية"
-                                  onClick={() => {
-                                    updateQuantity(key, item.quantity - 1);
-                                    focusScan();
-                                  }}
-                                  className="flex h-8 w-8 items-center justify-center rounded-md border border-gray-200 bg-gray-100 transition-all hover:bg-gray-200 active:scale-95"
-                                >
-                                  <Minus className="h-4 w-4" />
-                                </button>
-                              )}
-                              <QtyInput
-                                ref={(el) => {
-                                  if (el) qtyInputRefs.current.set(key, el);
-                                  else qtyInputRefs.current.delete(key);
-                                }}
-                                product={item}
-                                value={item.quantity}
-                                aria-label={item.allowDecimalQty ? `الوزن / الكمية (${item.unit || "وحدة"})` : "الكمية"}
-                                onChange={(q) => updateQuantity(key, q)}
-                                onInvalid={(m) => toast.error(m)}
-                                onKeyDown={(e) => {
-                                  // Enter = done with this line: back to scanning, not "save the sale"
-                                  if (e.key === "Enter") {
-                                    e.preventDefault();
-                                    focusScan();
-                                  }
-                                }}
-                                className={`${item.allowDecimalQty ? "w-20" : "w-12"} h-8 rounded-md border border-gray-300 px-1 text-center text-base font-bold focus:border-primary-500 focus:ring-1 focus:ring-primary-500 ${
-                                  isMaxReached ? "text-amber-600" : "text-gray-900"
-                                }`}
-                              />
-                              {item.allowDecimalQty && item.unit && (
-                                <span className="w-8 text-xs text-gray-500">{item.unit}</span>
-                              )}
-                              {!item.allowDecimalQty && (
-                                <button
-                                  type="button"
-                                  aria-label="زيادة الكمية"
-                                  onClick={() => {
-                                    updateQuantity(key, item.quantity + 1);
-                                    focusScan();
-                                  }}
-                                  disabled={isMaxReached}
-                                  className={`flex h-8 w-8 items-center justify-center rounded-md border transition-all active:scale-95 ${
-                                    isMaxReached
-                                      ? "cursor-not-allowed border-gray-200 bg-gray-100 text-gray-400"
-                                      : "border-primary-200 bg-primary-50 text-primary-600 hover:bg-primary-100"
-                                  }`}
-                                >
-                                  <Plus className="h-4 w-4" />
-                                </button>
-                              )}
-                            </div>
-                            <span className="w-24 whitespace-nowrap text-left text-base font-bold text-gray-900">
-                              {formatCurrency(item.total)}
-                            </span>
-                            <button
-                              type="button"
-                              aria-label="حذف من السلة"
-                              title="حذف"
-                              onClick={() => {
-                                removeItem(key);
-                                focusScan();
-                              }}
-                              className="flex-shrink-0 rounded p-1.5 text-red-400 transition-colors hover:bg-red-50 hover:text-red-600"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <div className="flex h-full flex-col items-center justify-center py-8 text-gray-400">
-                      <ShoppingCart className="mb-2 h-12 w-12" />
-                      <p className="text-sm">امسح باركود أو اختر منتجاً</p>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Payment: options scroll, totals + buttons stay at the bottom */}
-              <div className="flex min-h-0 flex-1 basis-0 flex-col gap-3 xl:col-span-4 2xl:col-span-3">
+              {/* Payment: options scroll, totals + buttons stay at the bottom.
+                  Under the cart (lg) it keeps its own height, so customer and payment type show without scrolling. */}
+              <div className="flex min-h-0 flex-col gap-3 lg:max-h-[65%] lg:flex-none xl:col-span-4 xl:max-h-none xl:flex-1 xl:basis-0 2xl:col-span-3">
               <div className="min-h-0 flex-1 space-y-3 overflow-y-auto rounded-lg border border-gray-200 bg-white p-3">
                 {/* Client Type - Compact */}
                 <div>
@@ -1687,6 +1368,16 @@ const SalesCreate: React.FC = () => {
                     onChange={(client) => {
                       setSelectedClient(client);
                       setValue("clientId", client ? client.id : undefined);
+                    }}
+                    onCreateNew={(typed) => {
+                      // what was typed becomes the new customer's phone or name; the other field gets the focus
+                      const isPhone = /^[\d\s+٠-٩-]+$/.test(typed);
+                      setClientType("new");
+                      setValue("clientType", "new");
+                      setValue("clientId", undefined);
+                      setSelectedClient(null);
+                      setValue(isPhone ? "newClientPhone" : "newClientName", typed);
+                      setTimeout(() => (document.querySelector<HTMLInputElement>(`input[name="${isPhone ? "newClientName" : "newClientPhone"}"]`))?.focus(), 0);
                     }}
                   />
                 )}
@@ -1996,11 +1687,14 @@ const SalesCreate: React.FC = () => {
 
               {/* Totals & Submit */}
               <div className="flex-shrink-0 bg-white rounded-lg border border-gray-200 p-3 shadow-[0_-4px_12px_rgba(0,0,0,0.06)]">
-                <div className="space-y-1 text-sm mb-3">
-                  <div className="flex justify-between text-gray-600">
-                    <span>المجموع الفرعي</span>
-                    <span>{formatCurrency(subtotal)}</span>
-                  </div>
+                <div className="mb-2 space-y-1 text-sm">
+                  {/* the subtotal only says something when a discount, tax or fee changes it */}
+                  {(discountAmount > 0 || taxAmount > 0 || additionalFee > 0) && (
+                    <div className="flex justify-between text-gray-600">
+                      <span>المجموع الفرعي</span>
+                      <span>{formatCurrency(subtotal)}</span>
+                    </div>
+                  )}
                   {discountAmount > 0 && (
                     <div className="flex justify-between text-red-600">
                       <span>الخصم</span>
@@ -2019,19 +1713,31 @@ const SalesCreate: React.FC = () => {
                       <span>+{formatCurrency(additionalFee)}</span>
                     </div>
                   )}
-                  <div className="flex justify-between font-bold text-lg pt-2 border-t border-gray-200">
+                  <div className={`flex justify-between text-lg font-bold ${discountAmount > 0 || taxAmount > 0 || additionalFee > 0 ? "border-t border-gray-200 pt-2" : ""}`}>
                     <span>المجموع</span>
                     <span className="text-primary-600">{formatCurrency(total)}</span>
                   </div>
                 </div>
 
-                <div className="mb-2 grid grid-cols-2 gap-2">
+                <div className="flex items-stretch gap-2">
+                <Button
+                  type="button"
+                  onClick={handleShowConfirm}
+                  disabled={createSaleMutation.isPending || items.length === 0}
+                  className={`min-w-0 flex-1 py-3 text-base font-bold max-md:hidden xl:text-lg ${
+                    items.length === 0
+                      ? "bg-gray-300 cursor-not-allowed"
+                      : "bg-primary-600 hover:bg-primary-700"
+                  }`}
+                >
+                  {createSaleMutation.isPending ? "جاري الإنشاء..." : `إتمام البيع - ${formatCurrency(total)}`}
+                </Button>
                   <button
                     type="button"
                     title="تعليق الفاتورة (F4)"
                     onClick={openHoldModal}
                     disabled={items.length === 0 || holding}
-                    className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 text-sm font-medium text-amber-800 hover:bg-amber-100 disabled:opacity-40"
+                    className="inline-flex flex-col items-center justify-center gap-0.5 rounded-lg border border-amber-300 px-2.5 max-md:h-11 max-md:flex-1 max-md:flex-row max-md:gap-1.5 max-md:text-sm text-xs bg-amber-50 font-medium text-amber-800 hover:bg-amber-100 disabled:opacity-40"
                   >
                     <PauseCircle className="h-4 w-4" />
                     تعليق
@@ -2040,7 +1746,7 @@ const SalesCreate: React.FC = () => {
                     type="button"
                     title="الفواتير المعلقة"
                     onClick={() => setShowHeldList(true)}
-                    className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border text-sm font-medium ${
+                    className={`inline-flex flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-lg border px-2.5 text-xs font-medium max-md:h-11 max-md:flex-1 max-md:flex-row max-md:gap-1.5 max-md:text-sm ${
                       heldCount > 0
                         ? "border-primary-300 bg-primary-50 text-primary-700 hover:bg-primary-100"
                         : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
@@ -2050,180 +1756,58 @@ const SalesCreate: React.FC = () => {
                     معلقة{heldCount > 0 ? ` (${heldCount})` : ""}
                   </button>
                 </div>
-                <Button
-                  type="button"
-                  onClick={handleShowConfirm}
-                  disabled={createSaleMutation.isPending || items.length === 0}
-                  className={`w-full py-3 text-lg font-bold ${
-                    items.length === 0
-                      ? "bg-gray-300 cursor-not-allowed"
-                      : "bg-primary-600 hover:bg-primary-700"
-                  }`}
-                >
-                  {createSaleMutation.isPending ? "جاري الإنشاء..." : `إتمام البيع - ${formatCurrency(total)}`}
-                </Button>
               </div>
               </div>
             </div>
           </div>
         </form>
 
-        {/* Confirmation Modal */}
-        <Modal
+        <PosMobileBar
+          view={mobileView}
+          onView={showMobileView}
+          count={items.length}
+          total={total}
+          onCheckout={handleShowConfirm}
+          busy={createSaleMutation.isPending}
+        />
+
+        {shortStock && (
+          <ShortStockModal
+            short={shortStock}
+            warehouseId={posWarehouse}
+            warehouseName={activeWarehouses.find((w) => w.id === posWarehouse)?.name ?? "هذا المخزن"}
+            canTransfer={user?.role === "MANAGER" || user?.role === "ADMIN"}
+            cartEmpty={items.length === 0}
+            onSwitch={setPickedWarehouse}
+            onClose={() => {
+              setShortStock(null);
+              setTimeout(() => barcodeInputRef.current?.focus(), 100);
+            }}
+          />
+        )}
+
+        <SaleConfirmModal
           isOpen={showConfirmModal}
           onClose={() => setShowConfirmModal(false)}
-          title="تأكيد عملية البيع"
-          size="md"
-        >
-          <div className="space-y-4">
-            {/* Summary: what the cashier gets wrong most is who pays and how */}
-            <div className="bg-gray-50 rounded-lg p-4 space-y-2">
-              <div className="flex justify-between text-sm">
-                <span className="text-gray-600">العميل:</span>
-                <span className="font-medium">
-                  {clientType === "cash"
-                    ? "عميل نقدي"
-                    : clientType === "new"
-                      ? `${watch("newClientName") || "-"} (جديد)`
-                      : selectedClient?.name || "لم يُختر عميل"}
-                </span>
-              </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-gray-600">طريقة الدفع:</span>
-                <span className="font-medium">
-                  {isSplit
-                    ? partsLabel(splitRows.map((r) => ({ method: r.method, amount: splitAmount(r.amount) })).filter((r) => r.amount > 0))
-                    : { CASH: "نقدي", CARD: "بطاقة", MOBILE_WALLET: "محفظة", CREDIT: "آجل", SPLIT: "تقسيم" }[watch("paymentMethod")]}
-                </span>
-              </div>
-              {priceLists.length > 1 && selectedPriceList && (
-                <div className="flex justify-between text-sm">
-                  <span className="text-gray-600">قائمة الأسعار:</span>
-                  <span className="font-medium">{selectedPriceList.name}</span>
-                </div>
-              )}
-              <div className="flex justify-between text-sm">
-                <span className="text-gray-600">عدد المنتجات:</span>
-                <span className="font-medium">{items.length} منتج</span>
-              </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-gray-600">إجمالي الكمية:</span>
-                <span className="font-medium">{cartCountLabel(items)}</span>
-              </div>
-              {(() => {
-                const changed = items.filter((i) => i.negotiated);
-                if (!changed.length) return null;
-                const far = changed.filter((i) => Math.abs(priceGap(i.unitPrice, originalPrice(i))) > NEGOTIATION_WARN_PERCENT + 1e-9).length;
-                const diff = changed.reduce((sum, i) => sum + qtyTimes(i.quantity, i.unitPrice) - qtyTimes(i.quantity, originalPrice(i)), 0);
-                return (
-                  <div className={`flex justify-between gap-2 text-sm ${far ? "text-amber-700" : "text-gray-600"}`}>
-                    <span className="inline-flex items-center gap-1">
-                      {far > 0 && <AlertTriangle className="h-3.5 w-3.5" />}
-                      سعر متفاوض عليه: {changed.length} منتج{far > 0 ? ` (${far} بفرق أكثر من ${NEGOTIATION_WARN_PERCENT}%)` : ""}
-                    </span>
-                    <span className="whitespace-nowrap font-medium">{diff >= 0 ? "+" : "-"}{formatCurrency(Math.abs(diff))}</span>
-                  </div>
-                );
-              })()}
-              {discountAmount > 0 && (
-                <div className="flex justify-between text-sm text-red-600">
-                  <span>الخصم:</span>
-                  <span>-{formatCurrency(discountAmount)}</span>
-                </div>
-              )}
-              {taxAmount > 0 && (
-                <div className="flex justify-between text-sm">
-                  <span className="text-gray-600">الضريبة:</span>
-                  <span>+{formatCurrency(taxAmount)}</span>
-                </div>
-              )}
-              <div className="flex justify-between text-lg font-bold pt-2 border-t border-gray-200">
-                <span>المجموع الكلي:</span>
-                <span className="text-primary-600">{formatCurrency(total)}</span>
-              </div>
-              {isSplit && splitRest > 0.01 && (
-                <div className="flex justify-between text-sm font-semibold text-amber-700">
-                  <span>الباقي على العميل (آجل):</span>
-                  <span>{formatCurrency(splitRest)}</span>
-                </div>
-              )}
-              {takesCash && changeDue !== null && changeDue >= 0 && (
-                <div className="flex justify-between text-sm font-semibold text-green-700">
-                  <span>المستلم {formatCurrency(Number(received))} — الباقي للعميل:</span>
-                  <span>{formatCurrency(changeDue)}</span>
-                </div>
-              )}
-              {watch("paymentMethod") === "CREDIT" && (
-                <div className="flex justify-between text-sm font-semibold text-amber-700">
-                  <span>مدفوع مقدماً {formatCurrency(Math.min(Number(watch("paidAmount")) || 0, roundedTotal))} — الباقي على العميل:</span>
-                  <span>{formatCurrency(Math.max(roundedTotal - (Number(watch("paidAmount")) || 0), 0))}</span>
-                </div>
-              )}
-            </div>
+          summary={confirmSummary}
+          skipNextTime={skipConfirm}
+          onSkipNextTime={toggleSkipConfirm}
+          onConfirm={handleSubmit(handleSaleSubmit, handleInvalid)}
+          pending={createSaleMutation.isPending}
+        />
 
-            {/* Confirmation message */}
-            <p className="text-gray-600 text-center">
-              هل أنت متأكد من إتمام عملية البيع؟
-            </p>
-            <label className="flex items-center justify-center gap-2 text-sm text-gray-500">
-              <input
-                type="checkbox"
-                checked={skipConfirm}
-                onChange={(e) => toggleSkipConfirm(e.target.checked)}
-              />
-              لا تسألني مرة أخرى (الحفظ مباشرة — اختصار Ctrl+Enter)
-            </label>
-
-            {/* Actions */}
-            <div className="flex justify-end gap-3 pt-2">
-              <Button
-                variant="outline"
-                onClick={() => setShowConfirmModal(false)}
-              >
-                إلغاء
-              </Button>
-              <Button
-                onClick={handleSubmit(handleSaleSubmit, handleInvalid)}
-                disabled={createSaleMutation.isPending}
-                className="bg-primary-600 hover:bg-primary-700"
-              >
-                {createSaleMutation.isPending ? "جاري الإنشاء..." : "تأكيد البيع"}
-              </Button>
-            </div>
-          </div>
-        </Modal>
-
-        {/* Hold sale: an optional name so the cart is easy to find later */}
-        <Modal isOpen={showHoldModal} onClose={() => setShowHoldModal(false)} title="تعليق الفاتورة" size="sm">
-          <form
-            className="space-y-3"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (holding) return;
-              const ok = await holdCurrentCart(holdLabel);
-              if (ok) setShowHoldModal(false);
-            }}
-          >
-            <p className="text-sm text-gray-600">
-              {items.length} صنف — {formatCurrency(roundedTotal)}. تُحفظ السلة ويمكن إكمالها من أي جهاز في المحل.
-            </p>
-            <Input
-              autoFocus
-              placeholder="اسم أو ملاحظة (اختياري) — مثال: أحمد، البدلة الزرقاء"
-              value={holdLabel}
-              maxLength={100}
-              onChange={(e) => setHoldLabel(e.target.value)}
-            />
-            <div className="flex gap-2">
-              <Button type="submit" disabled={holding} className="flex-1">
-                {holding ? "جاري التعليق..." : "تعليق"}
-              </Button>
-              <Button type="button" variant="outline" onClick={() => setShowHoldModal(false)}>
-                إلغاء
-              </Button>
-            </div>
-          </form>
-        </Modal>
+        <HoldSaleModal
+          isOpen={showHoldModal}
+          onClose={() => setShowHoldModal(false)}
+          itemCount={items.length}
+          total={roundedTotal}
+          label={holdLabel}
+          onLabel={setHoldLabel}
+          holding={holding}
+          onHold={async () => {
+            if (await holdCurrentCart(holdLabel)) setShowHoldModal(false);
+          }}
+        />
 
         <HeldSalesModal
           isOpen={showHeldList}
@@ -2251,7 +1835,133 @@ const SalesCreate: React.FC = () => {
           />
         )}
       </div>
-    </Layout>
+    </>
+  );
+};
+
+/** The selling screen: up to five open sales in tabs, so the next customer never waits for the current one */
+const SalesCreate: React.FC = () => {
+  const navigate = useNavigate();
+  const nextId = useRef(2);
+  const [tabs, setTabs] = useState<PosTab[]>([{ id: 1, no: 1, count: 0, total: 0 }]);
+  const [activeId, setActiveId] = useState(1);
+  const [closing, setClosing] = useState<PosTab | null>(null);
+  const [leaving, setLeaving] = useState<PosTab[] | null>(null);
+
+  // The menu is not needed while selling: fold the sidebar to its icon rail, give it back on leaving
+  useEffect(() => {
+    useUIStore.getState().setPosFold(true);
+    return () => useUIStore.getState().setPosFold(false);
+  }, []);
+
+  const onSummary = useCallback((id: number, s: Pick<PosTab, "count" | "total" | "client">) => {
+    setTabs((prev) =>
+      prev.map((t) => (t.id === id && (t.count !== s.count || t.total !== s.total || t.client !== s.client) ? { ...t, ...s } : t))
+    );
+  }, []);
+
+  const addTab = () => {
+    if (tabs.length >= MAX_POS_TABS) {
+      toast.error(`الحد الأقصى ${MAX_POS_TABS} فواتير مفتوحة: أتمم فاتورة أو أغلقها أولاً`, { id: "pos-tabs-max" });
+      return;
+    }
+    const used = new Set(tabs.map((t) => t.no));
+    let no = 1;
+    while (used.has(no)) no++;
+    const id = nextId.current++;
+    setTabs([...tabs, { id, no, count: 0, total: 0 }]);
+    setActiveId(id);
+  };
+
+  const removeTab = (id: number) => {
+    const i = tabs.findIndex((t) => t.id === id);
+    const rest = tabs.filter((t) => t.id !== id);
+    if (!rest.length) return;
+    setTabs(rest);
+    if (id === activeId) setActiveId(rest[Math.max(0, i - 1)].id);
+  };
+
+  const selectTab = (id: number) => {
+    if (id === activeId || !tabs.some((t) => t.id === id)) return;
+    // an empty tab left behind (e.g. after its sale was saved) closes by itself
+    const current = tabs.find((t) => t.id === activeId);
+    if (current && current.count === 0 && tabs.length > 1) setTabs(tabs.filter((t) => t.id !== activeId));
+    setActiveId(id);
+  };
+
+  const askClose = (id: number) => {
+    const tab = tabs.find((t) => t.id === id);
+    if (!tab) return;
+    if (tab.count > 0) setClosing(tab);
+    else removeTab(id);
+  };
+
+  // Leaving the screen drops every open cart: say so when another customer's cart would be lost
+  const leave = useCallback(() => {
+    const others = tabs.filter((t) => t.id !== activeId && t.count > 0);
+    if (others.length) setLeaving(others);
+    else navigate("/sales");
+  }, [tabs, activeId, navigate]);
+
+  // Alt+N: a new sale; Alt+1..5: go to that sale (not while a dialog is open)
+  const keysRef = useRef({ addTab, selectTab, tabs });
+  keysRef.current = { addTab, selectTab, tabs };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!e.altKey || e.ctrlKey || e.metaKey || document.querySelector('[role="dialog"]')) return;
+      const { addTab, selectTab, tabs } = keysRef.current;
+      if (e.code === "KeyN") {
+        e.preventDefault();
+        addTab();
+        return;
+      }
+      const n = /^Digit([1-9])$/.exec(e.code)?.[1];
+      if (n && tabs[Number(n) - 1]) {
+        e.preventDefault();
+        selectTab(tabs[Number(n) - 1].id);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  return (
+    <>
+      <div className="mb-2">
+        <PosTabs tabs={tabs} activeId={activeId} onSelect={selectTab} onClose={askClose} onAdd={addTab} />
+      </div>
+      {tabs.map((t) => (
+        <div key={t.id} hidden={t.id !== activeId}>
+          <SaleScreen tabId={t.id} active={t.id === activeId} prefill={t.id === 1} onSummary={onSummary} onLeave={leave} />
+        </div>
+      ))}
+
+      <ConfirmDialog
+        isOpen={!!closing}
+        onClose={() => setClosing(null)}
+        onConfirm={() => {
+          if (closing) removeTab(closing.id);
+          setClosing(null);
+        }}
+        title="إغلاق الفاتورة"
+        message={closing ? `«${tabLabel(closing)}» فيها ${closing.count} صنف بإجمالي ${formatCurrency(closing.total)}. ستُحذف السلة ولن تُحفظ. لحفظها لوقت لاحق استخدم «تعليق» (F4).` : ""}
+        confirmText="إغلاق وحذف السلة"
+        cancelText="رجوع"
+      />
+      <ConfirmDialog
+        isOpen={!!leaving}
+        onClose={() => setLeaving(null)}
+        onConfirm={() => {
+          setLeaving(null);
+          navigate("/sales");
+        }}
+        title="الخروج من شاشة البيع"
+        type="warning"
+        message={leaving ? `فواتير مفتوحة لم تكتمل: ${leaving.map(tabLabel).join("، ")}. الخروج يحذف سلالها. علّق ما تريد الاحتفاظ به (F4) أولاً.` : ""}
+        confirmText="خروج"
+        cancelText="البقاء"
+      />
+    </>
   );
 };
 

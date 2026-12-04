@@ -1,11 +1,11 @@
 import React, { useState, useCallback } from 'react';
+import { useWarehouses } from "../hooks/api/useWarehouses";
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ShoppingCart, Package, Calendar, Download, Edit, Plus, Printer, FileText, ExternalLink, ZoomIn, ZoomOut, Tag, RotateCcw, Trash2 } from 'lucide-react';
-import { Layout } from '../components/layout';
 import { Button, Card, ConfirmDialog } from '../components/ui';
 import { PurchaseBarcodeModal } from '../components/modals/PurchaseBarcodeModal';
 import { SupplierReturnModal } from '../components/modals/SupplierReturnModal';
-import { HeaderAction, HeaderDivider } from '../components/common/HeaderAction';
+import { HeaderAction, HeaderDivider } from '../components/ui/HeaderAction';
 import { useDeletePurchase, useDeleteSupplierReturn } from '../hooks/api/usePurchases';
 import { useSessionAuthStore } from '../stores/sessionAuthStore';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -30,6 +30,7 @@ const PurchasesDetails: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { company, user } = useSessionAuthStore();
+  const { multi: multiWarehouse } = useWarehouses();
   const queryClient = useQueryClient();
 
   const companyId = company?.companyId || company?.company?.id;
@@ -201,7 +202,7 @@ const PurchasesDetails: React.FC = () => {
 
   if (isLoading) {
     return (
-      <Layout>
+      <>
         <div className="w-full space-y-6">
           <div className="text-center py-12">
             <ShoppingCart className="w-16 h-16 text-gray-400 mx-auto mb-4 animate-pulse" />
@@ -209,13 +210,13 @@ const PurchasesDetails: React.FC = () => {
             <p className="text-gray-600">يرجى الانتظار بينما نقوم بتحميل بيانات عملية الشراء</p>
           </div>
         </div>
-      </Layout>
+      </>
     );
   }
 
   if (!companyId) {
     return (
-      <Layout>
+      <>
         <div className="w-full space-y-6">
           <div className="text-center py-12">
             <ShoppingCart className="w-16 h-16 text-gray-400 mx-auto mb-4" />
@@ -226,13 +227,13 @@ const PurchasesDetails: React.FC = () => {
             </Button>
           </div>
         </div>
-      </Layout>
+      </>
     );
   }
 
   if (error) {
     return (
-      <Layout>
+      <>
         <div className="w-full space-y-6">
           <div className="text-center py-12">
             <ShoppingCart className="w-16 h-16 text-red-400 mx-auto mb-4" />
@@ -249,13 +250,13 @@ const PurchasesDetails: React.FC = () => {
             </Button>
           </div>
         </div>
-      </Layout>
+      </>
     );
   }
 
   if (!purchase) {
     return (
-      <Layout>
+      <>
         <div className="w-full space-y-6">
           <div className="text-center py-12">
             <ShoppingCart className="w-16 h-16 text-gray-400 mx-auto mb-4" />
@@ -266,7 +267,7 @@ const PurchasesDetails: React.FC = () => {
             </Button>
           </div>
         </div>
-      </Layout>
+      </>
     );
   }
 
@@ -294,7 +295,7 @@ const PurchasesDetails: React.FC = () => {
   }));
 
   return (
-    <Layout>
+    <>
       <div className="w-full space-y-6">
         {/* Header */}
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -339,17 +340,25 @@ const PurchasesDetails: React.FC = () => {
                   <h3 className="text-lg font-semibold text-gray-900 mr-3">معلومات الفاتورة</h3>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">رقم الفاتورة</label>
-                    <div className="bg-gray-50 rounded-lg p-3 border">
+                    <label className="mb-0.5 block text-xs font-medium text-gray-500">رقم الفاتورة</label>
+                    <div className="text-sm font-medium text-gray-900">
                       <span className="text-gray-900 font-mono">{purchase.invoiceNumber}</span>
                     </div>
                   </div>
+                  {multiWarehouse && purchase.warehouse && (
+                    <div>
+                      <label className="mb-0.5 block text-xs font-medium text-gray-500">دخلت مخزن</label>
+                      <div className="text-sm font-medium text-gray-900">
+                        <span className="text-gray-900">{purchase.warehouse.name}</span>
+                      </div>
+                    </div>
+                  )}
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">تاريخ الشراء</label>
-                    <div className="bg-gray-50 rounded-lg p-3 border">
+                    <label className="mb-0.5 block text-xs font-medium text-gray-500">تاريخ الشراء</label>
+                    <div className="text-sm font-medium text-gray-900">
                       <span className="text-gray-900">
                         {purchase.purchaseDate ? formatTableDate(purchase.purchaseDate) : 'غير محدد'}
                       </span>
@@ -357,8 +366,8 @@ const PurchasesDetails: React.FC = () => {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">المورد</label>
-                    <div className="bg-gray-50 rounded-lg p-3 border">
+                    <label className="mb-0.5 block text-xs font-medium text-gray-500">المورد</label>
+                    <div className="text-sm font-medium text-gray-900">
                       <span className="text-gray-900">
                         {purchase.supplier?.name || 'غير محدد'}
                       </span>
@@ -366,8 +375,8 @@ const PurchasesDetails: React.FC = () => {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">حالة الدفع</label>
-                    <div className="bg-gray-50 rounded-lg p-3 border">
+                    <label className="mb-0.5 block text-xs font-medium text-gray-500">حالة الدفع</label>
+                    <div className="text-sm font-medium text-gray-900">
                       <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${status.color}`}>
                         {status.text}
                       </span>
@@ -375,8 +384,8 @@ const PurchasesDetails: React.FC = () => {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">تاريخ الإنشاء</label>
-                    <div className="bg-gray-50 rounded-lg p-3 border">
+                    <label className="mb-0.5 block text-xs font-medium text-gray-500">تاريخ الإنشاء</label>
+                    <div className="text-sm font-medium text-gray-900">
                       <span className="text-gray-900">
                         {purchase.createdAt ? formatTableDate(purchase.createdAt) : 'غير محدد'}
                       </span>
@@ -384,8 +393,8 @@ const PurchasesDetails: React.FC = () => {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">آخر تحديث</label>
-                    <div className="bg-gray-50 rounded-lg p-3 border">
+                    <label className="mb-0.5 block text-xs font-medium text-gray-500">آخر تحديث</label>
+                    <div className="text-sm font-medium text-gray-900">
                       <span className="text-gray-900">
                         {purchase.updatedAt ? formatTableDate(purchase.updatedAt) : 'غير محدد'}
                       </span>
@@ -499,7 +508,7 @@ const PurchasesDetails: React.FC = () => {
                       href={purchase.invoiceUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-sm text-blue-600 hover:text-blue-700 flex items-center font-medium transition-colors"
+                      className="text-sm text-blue-600 hover:text-primary-700 flex items-center font-medium transition-colors"
                     >
                       <ExternalLink className="w-4 h-4 ml-1" />
                       فتح في نافذة جديدة
@@ -521,7 +530,7 @@ const PurchasesDetails: React.FC = () => {
               
                 {purchase.items && purchase.items.length > 0 ? (
                   <div className="overflow-hidden border border-gray-200 rounded-lg">
-                    <table className="w-full">
+                    <table className="rtable w-full">
                       <thead className="bg-gray-50">
                         <tr>
                           <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -760,7 +769,7 @@ const PurchasesDetails: React.FC = () => {
                         setShowPaymentModal(true);
                       }}
                       size="sm"
-                      className="flex items-center bg-blue-600 hover:bg-blue-700 text-white"
+                      className="flex items-center bg-primary-600 hover:bg-primary-700 text-white"
                     >
                       <Plus className="w-4 h-4 ml-1" />
                       إضافة دفعة
@@ -798,7 +807,7 @@ const PurchasesDetails: React.FC = () => {
                   {purchase.notes && (
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-2">ملاحظات</label>
-                      <div className="bg-gray-50 rounded-lg p-3 border">
+                      <div className="text-sm font-medium text-gray-900">
                         <p className="text-gray-900">{purchase.notes}</p>
                       </div>
                     </div>
@@ -807,7 +816,7 @@ const PurchasesDetails: React.FC = () => {
                   {purchase.reminderEnabled && (
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-2">إعدادات التذكير</label>
-                      <div className="bg-gray-50 rounded-lg p-3 border">
+                      <div className="text-sm font-medium text-gray-900">
                         <p className="text-gray-900">
                           <span className="font-medium">التذكير مفعل</span>
                           {purchase.reminderDate && (
@@ -884,7 +893,7 @@ const PurchasesDetails: React.FC = () => {
         type="danger"
         isLoading={deleteReturn.isPending}
       />
-    </Layout>
+    </>
   );
 };
 

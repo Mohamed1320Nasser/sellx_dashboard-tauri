@@ -20,6 +20,10 @@ const CHECK_OFFLINE_MS = 5_000;
 const SYNC_MS = 10_000;
 const CATALOG_MS = 5 * 60_000;
 const BATCH = 50;
+/** after failed sends, wait 10 s, 20 s, 40 s ... up to 5 minutes before trying again */
+const MAX_BACKOFF_MS = 5 * 60_000;
+/** a local copy older than this is flagged on screen */
+export const CATALOG_STALE_MS = 24 * 3600_000;
 
 export interface Device {
   id: string;
@@ -63,6 +67,18 @@ interface OfflineState {
   mirrorError: string | null;
   journalMirror: string | null;
   lastBackupAt: string | null;
+  /** the PC's data is encrypted and its key is missing here: a manager must restore it */
+  locked: boolean;
+  /** fingerprint of the missing key (how the server finds its copy) */
+  keyCheck: string | null;
+  encrypted: boolean;
+  /** the super admin suspended this shop: no selling on this PC until it is reactivated (kept in the local database) */
+  suspended: Suspension | null;
+}
+
+export interface Suspension {
+  at: string | null;
+  reason: string | null;
 }
 
 const emptyCounts = { pending: 0, rejected: 0, sent: 0, discarded: 0, oldestPending: null };
@@ -82,6 +98,10 @@ export const useOfflineStore = create<OfflineState>(() => ({
   mirrorError: null,
   journalMirror: null,
   lastBackupAt: null,
+  locked: false,
+  keyCheck: null,
+  encrypted: false,
+  suspended: null,
 }));
 
 const set = (s: Partial<OfflineState>) => useOfflineStore.setState(s);
@@ -124,7 +144,7 @@ function sessionCompanyId(): number | null {
 /** Offline answers are possible: registered PC, shop switched it on, local copy downloaded, same shop signed in */
 export function canWorkOffline(): boolean {
   const s = get();
-  if (s.status !== "ready" || !catalog || !catalog.company.offlineEnabled || !s.device) return false;
+  if (s.status !== "ready" || s.suspended || !catalog || !catalog.company.offlineEnabled || !s.device) return false;
   const cid = sessionCompanyId();
   return cid === null || cid === s.device.companyId;
 }
@@ -144,12 +164,15 @@ async function deviceFetch(path: string, init: RequestInit = {}) {
     ...init,
     headers: { "content-type": "application/json", [DEVICE_HEADER]: deviceToken, ...(init.headers || {}) },
   });
-  const body = await res.json().catch(() => ({}));
-  if (res.status === 401 || res.status === 403) {
+  const body = await res.json().catch(() => null);
+  // only SellX's own answer can revoke the PC; a 401/403 page from the host or a proxy is a temporary failure
+  const fromApi = !!body && typeof body === "object" && "msg" in body;
+  if ((res.status === 401 || res.status === 403) && fromApi) {
     // removed by the owner (or the token was lost on the server): stop sending; the queue is kept
     set({ status: "revoked", lastSyncError: body?.msg || "تم إلغاء تسجيل هذا الجهاز" });
     throw Object.assign(new Error(body?.msg || "device refused"), { status: res.status });
   }
+  if (!fromApi) throw Object.assign(new Error(`HTTP ${res.status}`), { status: res.status >= 400 ? res.status : 502 });
   if (!res.ok || body?.error) throw Object.assign(new Error(body?.msg || `HTTP ${res.status}`), { status: res.status });
   return body?.data;
 }
@@ -169,7 +192,8 @@ export function checkConnection(): Promise<boolean> {
       try {
         const r = await fetch(getBaseURL() + "/health", { cache: "no-store", signal: ctrl.signal });
         const b = await r.json().catch(() => null);
-        ok = r.ok && b?.data?.ok !== false;
+        // a hotel / café Wi-Fi login page also answers 200: only SellX's own reply means online
+        ok = r.ok && b?.data?.ok === true;
       } catch {
         ok = false;
       } finally {
@@ -179,6 +203,8 @@ export function checkConnection(): Promise<boolean> {
     const was = get().online;
     set({ online: ok });
     if (ok && !was) {
+      failStreak = 0;
+      nextTryAt = 0;
       // back online: send right away, then take the shop's latest data (this also learns if the PC was revoked)
       void syncNow().then(() => (get().status === "ready" ? refreshCatalog() : false));
     }
@@ -213,9 +239,21 @@ async function loadCatalogFromStore() {
 export async function refreshCatalog(): Promise<boolean> {
   if (!localStore || !deviceToken || get().status === "revoked") return false;
   try {
-    const data = (await deviceFetch("/sync/catalog")) as Catalog & { device: Device };
+    const known = catalog?.version ? `?version=${encodeURIComponent(catalog.version)}` : "";
+    const data = (await deviceFetch(`/sync/catalog${known}`)) as Catalog & { device: Device; unchanged?: boolean; suspended?: Suspension | null };
+    // every refresh also tells whether the shop is suspended, or was reactivated
+    await setSuspended(data?.suspended ?? null);
+    if (data?.suspended) return true;
+    if (data?.unchanged && catalog) {
+      // the server has nothing new: keep the copy, note when it was confirmed
+      catalog.at = data.at;
+      await localStore.metaSet("catalogAt", data.at);
+      set({ catalogAt: data.at });
+      void saveKeyCopy();
+      return true;
+    }
     if (!data?.products) return false;
-    const { device: _d, ...fresh } = data;
+    const { device: _d, unchanged: _u, ...fresh } = data;
     if (catalog?.version !== fresh.version) {
       await localStore.kvPut("catalog", "all", fresh);
       catalog = fresh;
@@ -225,6 +263,7 @@ export async function refreshCatalog(): Promise<boolean> {
     }
     await localStore.metaSet("catalogAt", fresh.at);
     set({ catalogAt: fresh.at });
+    void saveKeyCopy();
     // printed receipts need the shop's profile (name, logo, address): keep a copy on the PC too
     if (!get().offlineSession) {
       void import("../services/apiClient")
@@ -238,13 +277,71 @@ export async function refreshCatalog(): Promise<boolean> {
   }
 }
 
+// ---------------------------------------------------------------------------- suspension
+
+/** Remember (in the local database, so it survives restarts and has no internet) or lift the suspension */
+export async function setSuspended(info: Suspension | null) {
+  const was = get().suspended;
+  if (!info && !was) return;
+  if (info && was && info.reason === was.reason && info.at === was.at) return;
+  set({ suspended: info });
+  if (info) set({ offlineSession: false });
+  try {
+    await localStore?.metaSet("suspended", info ? JSON.stringify(info) : null);
+  } catch {
+    /* kept in memory; written again at the next check */
+  }
+  if (!info && inLocalMode()) refreshScreens(true);
+}
+
+/** The server refused a signed-in request because the shop is suspended: lock this PC if it belongs to that shop */
+export function noteShopSuspended(reason: string | null) {
+  const s = get();
+  if (!s.device) return;
+  const cid = sessionCompanyId();
+  if (cid !== null && cid !== s.device.companyId) return;
+  void setSuspended({ at: s.suspended?.at ?? new Date().toISOString(), reason });
+}
+
+// ---------------------------------------------------------------------------- the database key
+
+let keySaved = false;
+
+/** Keep a copy of this PC's database key on the server (encrypted there), once, so it can be restored */
+async function saveKeyCopy() {
+  if (keySaved || !localStore?.keyExport) return;
+  try {
+    const k = await localStore.keyExport();
+    if (!k) return void (keySaved = true);
+    if ((await localStore.metaGet("keySavedCheck")) === k.check) return void (keySaved = true);
+    await deviceFetch("/sync/key", { method: "PUT", body: JSON.stringify(k) });
+    await localStore.metaSet("keySavedCheck", k.check);
+    keySaved = true;
+  } catch {
+    /* tried again with the next catalog refresh */
+  }
+}
+
+/** A locked PC: an owner / manager signed in online brings the key back from the server */
+export async function restoreKey(companyId: number) {
+  const check = get().keyCheck;
+  if (!localStore?.keyRestore || !check) throw new Error("لا توجد بيانات مقفلة على هذا الجهاز");
+  const { apiClient } = await import("../services/apiClient");
+  const res = await apiClient.post("/sync/key/recover", { companyId, check });
+  const key = (res as any)?.data?.key;
+  if (!key) throw new Error("لم يُرجع السيرفر المفتاح");
+  await localStore.keyRestore(key);
+  // the local database is open now: start over with it
+  window.location.reload();
+}
+
 // ---------------------------------------------------------------------------- the queue
 
 async function reloadPending() {
   if (!localStore) return;
   pendingActions = await localStore.pending(100000);
   const st = await localStore.status();
-  set({ counts: st.counts, mirrorError: st.mirrorError ?? null, journalMirror: st.journalMirror ?? null, lastBackupAt: st.lastBackupAt ?? null });
+  set({ counts: st.counts, mirrorError: st.mirrorError ?? null, journalMirror: st.journalMirror ?? null, lastBackupAt: st.lastBackupAt ?? null, encrypted: !!st.encrypted });
 }
 
 /** Save an action (and its provisional records) in the local database; it is sent when online */
@@ -256,10 +353,13 @@ export async function enqueue(action: OfflineAction, effects: { ns: string; id: 
 }
 
 let syncRunning: Promise<void> | null = null;
+let failStreak = 0;
+let nextTryAt = 0;
 
 /** Send the queue, oldest first, in batches; stops at the first temporary failure */
-export function syncNow(): Promise<void> {
+export function syncNow(force = false): Promise<void> {
   if (syncRunning) return syncRunning;
+  if (!force && Date.now() < nextTryAt) return Promise.resolve();
   syncRunning = (async () => {
     if (!localStore || !deviceToken || get().status !== "ready") return;
     set({ syncing: true });
@@ -275,10 +375,14 @@ export function syncNow(): Promise<void> {
         if (results.length < batch.length || results.some(r => r.status === "retry")) break;
       }
       set({ lastSyncAt: new Date().toISOString(), lastSyncError: null });
+      failStreak = 0;
+      nextTryAt = 0;
     } catch (e) {
       const status = (e as any)?.status;
       if (!status) reportNetworkFailure();
       set({ lastSyncError: storeError(e) });
+      failStreak++;
+      nextTryAt = Date.now() + Math.min(SYNC_MS * 2 ** (failStreak - 1), MAX_BACKOFF_MS);
     } finally {
       // what the server now has is in its stock and balances: refresh before dropping the local view
       if (applied) await refreshCatalog();
@@ -328,8 +432,17 @@ export async function startOffline() {
   if (!localStore || started) return;
   started = true;
   try {
+    const key = await localStore.keyState?.();
+    if (key?.locked) {
+      // nothing can be read until the key is restored; the web pages still work online
+      set({ locked: true, keyCheck: key.check });
+      await checkConnection();
+      return;
+    }
     const st = await localStore.status();
     set({ startNote: st.startNote ?? null });
+    const susp = await localStore.metaGet("suspended");
+    if (susp) set({ suspended: JSON.parse(susp) });
     deviceToken = await localStore.metaGet("deviceToken");
     const dev = await localStore.metaGet("device");
     if (deviceToken && dev) set({ device: JSON.parse(dev), status: "ready" });
@@ -350,6 +463,10 @@ export async function startOffline() {
   setInterval(() => {
     if (get().online && get().status === "ready") void refreshCatalog();
   }, CATALOG_MS);
+  // suspended: look every minute, so a reactivation unlocks the PC quickly
+  setInterval(() => {
+    if (get().suspended && get().online && get().status === "ready") void refreshCatalog();
+  }, 60_000);
   if (get().online && get().status === "ready") void refreshCatalog();
   // confirmed actions are kept 30 days on the PC, then removed
   void localStore.prune(30).catch(() => undefined);
@@ -386,7 +503,7 @@ export async function listActions(status: ActionRow["status"] | null, limit = 20
 export async function retryAction(id: string) {
   await localStore!.setStatus(id, "pending");
   await reloadPending();
-  void syncNow();
+  void syncNow(true);
 }
 
 export async function discardAction(id: string) {

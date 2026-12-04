@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { AlertTriangle, CloudOff, CloudUpload, LogIn, ShieldAlert, WifiOff } from "lucide-react";
-import { canWorkOffline, syncNow, useOfflineStore } from "../../offline/runtime";
+import { AlertTriangle, CloudOff, CloudUpload, Lock, LogIn, ShieldAlert, WifiOff } from "lucide-react";
+import { canWorkOffline, syncNow, useOfflineStore, CATALOG_STALE_MS } from "../../offline/runtime";
 import { useSessionAuthStore } from "../../stores/sessionAuthStore";
 import { formatDateTime } from "../../utils/dateUtils";
 
@@ -16,7 +16,18 @@ export const OfflineBar: React.FC = () => {
   const navigate = useNavigate();
   const logout = useSessionAuthStore(st => st.logout);
   const [noteClosed, setNoteClosed] = useState(false);
-  if (!s.available || s.status === "off" || s.status === "unregistered") return null;
+  if (s.available && s.locked) {
+    return (
+      <div className="mb-3 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+        <Lock className="h-4 w-4 shrink-0" />
+        <span className="flex-1">بيانات البيع بدون إنترنت على هذا الجهاز مقفلة: يسترجع المدير مفتاحها من الإعدادات</span>
+        <Link to="/settings/offline" className="text-xs font-medium underline">
+          الإعدادات
+        </Link>
+      </div>
+    );
+  }
+  if (!s.available || s.status === "off" || s.status === "unregistered" || s.suspended) return null;
 
   const ready = canWorkOffline();
   const local = ready && (!s.online || s.offlineSession);
@@ -55,6 +66,9 @@ export const OfflineBar: React.FC = () => {
           <b>لا يوجد اتصال بالسيرفر.</b> البيع مستمر على هذا الجهاز
           {s.counts.pending > 0 ? ` · ${plural(s.counts.pending)} بانتظار الإرسال` : ""}
           {s.catalogAt && ` · بيانات المحل من ${formatDateTime(s.catalogAt)}`}
+          {s.catalogAt && Date.now() - new Date(s.catalogAt).getTime() > CATALOG_STALE_MS && (
+            <b className="text-red-700"> · بيانات قديمة: راجع الأسعار والرصيد قبل البيع</b>
+          )}
         </span>
       </div>
     );
@@ -71,7 +85,7 @@ export const OfflineBar: React.FC = () => {
             logout();
             navigate("/login");
           }}
-          className="rounded-md bg-blue-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-blue-700"
+          className="rounded-md bg-primary-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-primary-700"
         >
           تسجيل الدخول
         </button>
@@ -120,6 +134,22 @@ export const OfflineBar: React.FC = () => {
 
   if (!rows.length) return null;
   return <div className="mb-3 space-y-2">{rows}</div>;
+};
+
+/** Shown instead of every page while the shop is suspended (this PC keeps its data and still sends what it queued) */
+export const CompanySuspendedPanel: React.FC = () => {
+  const s = useOfflineStore();
+  return (
+    <div className="mx-auto mt-16 max-w-md rounded-2xl border border-red-200 bg-white p-8 text-center shadow-sm">
+      <ShieldAlert className="mx-auto h-12 w-12 text-red-500" />
+      <h2 className="mt-4 text-lg font-bold text-gray-900">تم إيقاف هذا المحل</h2>
+      <p className="mt-2 text-sm leading-6 text-gray-600">البيع متوقف على هذا الجهاز. تواصل مع الدعم لإعادة التفعيل، وسيعود الجهاز للعمل تلقائياً عند الاتصال بالإنترنت.</p>
+      {s.suspended?.reason && <p className="mt-3 rounded-lg bg-gray-50 px-3 py-2 text-sm text-gray-700">السبب: {s.suspended.reason}</p>}
+      <p className="mt-4 text-xs text-gray-500">
+        بيانات الجهاز محفوظة{s.counts.pending > 0 ? ` · ${plural(s.counts.pending)} سُجّلت قبل الإيقاف ${s.online ? "تُرسل للسيرفر" : "تُرسل عند الاتصال"}` : ""}
+      </p>
+    </div>
+  );
 };
 
 /** Shown instead of a page that needs the server, while working offline */

@@ -1,8 +1,8 @@
 import React, { useState, useCallback, useMemo } from "react";
+import { PageHeader } from '../components/ui';
 import { useNavigate } from "react-router-dom";
 import { Plus, Edit, Trash2, Wallet, Eye, DollarSign, Users, TrendingUp } from "lucide-react";
-import { Layout } from "../components/layout";
-import { Button, Card, DataTable, ConfirmDialog } from "../components/ui";
+import { Button, DataTable, ConfirmDialog } from "../components/ui";
 import type { Column, TableFilter } from "../components/ui/DataTable";
 import { PermissionGuard } from "../components/common/PermissionGuard";
 import { useSessionAuthStore } from "../stores/sessionAuthStore";
@@ -17,6 +17,8 @@ import { PaySalaryPreviewModal } from "../components/salary/PaySalaryPreviewModa
 import type { Salary, SalaryStatus } from "../types";
 import { format } from "date-fns";
 import { ar } from "date-fns/locale";
+import { Tile } from "../components/ui/DataParts";
+import { formatCurrency } from "../utils/currencyUtils";
 
 const Salaries: React.FC = () => {
   const navigate = useNavigate();
@@ -59,7 +61,7 @@ const Salaries: React.FC = () => {
       label: "الموظف",
       render: (salary: Salary) => (
         <div className="flex items-center gap-4">
-          <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-blue-500/30">
+          <div className="w-12 h-12 bg-gradient-to-br from-primary-500 to-primary-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-primary-500/30">
             <Users className="w-6 h-6 text-white" />
           </div>
           <div>
@@ -105,6 +107,7 @@ const Salaries: React.FC = () => {
     },
     {
       key: "lastPaymentDate",
+      mobile: "hide",
       label: "تاريخ آخر دفع",
       render: (salary: Salary) => (
         <span className="text-gray-600">
@@ -237,66 +240,27 @@ const Salaries: React.FC = () => {
   const unpaidCount = summaryData?.data?.unpaidCount || 0;
 
   return (
-    <Layout>
+    <>
       <div className="w-full space-y-6">
         {/* Header */}
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">إدارة الرواتب</h1>
-            <p className="text-gray-600 mt-1">
-              تتبع وإدارة رواتب الموظفين
-            </p>
-          </div>
+        <PageHeader title="إدارة الرواتب" subtitle="تتبع وإدارة رواتب الموظفين">
           <PermissionGuard permission="canManageExpenses">
             <Button onClick={() => navigate("/salaries/create")}>
               <Plus className="w-4 h-4 ml-2" />
               إضافة قالب راتب جديد
             </Button>
           </PermissionGuard>
-        </div>
+        </PageHeader>
 
-        {/* Summary Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <Card padding="md">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-blue-500/30">
-                <Users className="w-6 h-6 text-white" />
-              </div>
-              <div>
-                <p className="text-sm text-gray-600">إجمالي الموظفين</p>
-                <p className="text-2xl font-bold text-gray-900">{totalSalaries}</p>
-              </div>
-            </div>
-          </Card>
-
-          <Card padding="md">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 bg-gradient-to-br from-green-500 to-green-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-green-500/30">
-                <Wallet className="w-6 h-6 text-white" />
-              </div>
-              <div>
-                <p className="text-sm text-gray-600">مدفوع هذا الشهر</p>
-                <p className="text-2xl font-bold text-green-600">{paidThisMonth}</p>
-                <p className="text-xs text-gray-500">{totalPaidAmount.toFixed(2)} ج.م</p>
-              </div>
-            </div>
-          </Card>
-
-          <Card padding="md">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 bg-gradient-to-br from-orange-500 to-orange-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-orange-500/30">
-                <TrendingUp className="w-6 h-6 text-white" />
-              </div>
-              <div>
-                <p className="text-sm text-gray-600">غير مدفوع</p>
-                <p className="text-2xl font-bold text-orange-600">{unpaidCount}</p>
-              </div>
-            </div>
-          </Card>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+          <Tile index={0} icon={Users} label="إجمالي الموظفين" value={totalSalaries} />
+          <Tile index={1} icon={Wallet} tone="good" label="مدفوع هذا الشهر" value={paidThisMonth} sub={formatCurrency(totalPaidAmount)} />
+          <Tile index={2} icon={TrendingUp} tone={unpaidCount > 0 ? "warn" : "default"} label="غير مدفوع" value={unpaidCount} />
         </div>
 
         {/* Salaries Table with integrated search and filters */}
         <DataTable<Salary>
+            rowHref={(r) => `/salaries/${r.id}`}
           title="جميع الرواتب"
           columns={columns}
           data={salariesData?.data?.list || []}
@@ -316,7 +280,7 @@ const Salaries: React.FC = () => {
               icon: Edit,
               label: "تعديل القالب",
               onClick: (salary) => navigate(`/salaries/${salary.id}/edit`),
-              variant: "warning",
+              variant: "primary",
               show: () => hasPermission("canManageExpenses"),
             },
             {
@@ -369,7 +333,7 @@ const Salaries: React.FC = () => {
           companyId={company?.companyId || company?.company?.id || 0}
         />
       </div>
-    </Layout>
+    </>
   );
 };
 

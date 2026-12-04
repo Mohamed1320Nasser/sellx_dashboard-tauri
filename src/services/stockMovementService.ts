@@ -16,6 +16,8 @@ export interface CreateStockMovementRequest {
   quantity: number;
   reason?: string;
   reference?: string;
+  /** which warehouse (empty = the main one) */
+  warehouseId?: string;
 }
 
 export interface StockMovementFilters {

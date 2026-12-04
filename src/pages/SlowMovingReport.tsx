@@ -1,10 +1,11 @@
 import React, { useMemo, useState } from 'react';
+import { PageHeader } from '../components/ui';
 import { Link } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Download, Printer, Search, X } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { Layout } from '../components/layout';
-import { HeaderAction } from '../components/common/HeaderAction';
+import WarehousePicker from '../components/common/WarehousePicker';
+import { HeaderAction } from '../components/ui/HeaderAction';
 import { formatCurrency, formatNumber } from '../utils';
 import { formatQty } from '../utils/quantity';
 import { exportReportToExcel } from '../utils/reportExport';
@@ -14,8 +15,8 @@ import { loadA4Info } from '../components/reports/a4Report';
 import { slowMovingA4Html } from '../components/reports/reportsA4Html';
 import { reportService, type SlowBucket, type SlowMoving } from '../services/reportService';
 import { dayLabel } from '../components/reports/reportDates';
-import { CARD, shopDate } from '../components/productDetails/historyRange';
-import { Empty, LoadError, Loading, Pager, Th, Tile } from '../components/productDetails/HistoryParts';
+import { CARD, shopDate } from '../components/ui/historyRange';
+import { Empty, LoadError, Loading, Pager, Th, Tile } from '../components/ui/DataParts';
 
 const PAGE = 50;
 const PERIODS = [30, 60, 90, 180];
@@ -33,14 +34,15 @@ const SlowMovingReport: React.FC = () => {
   const companyId = company?.companyId || company?.company?.id || 0;
   const companyName = (company as any)?.company?.name || (company as any)?.name;
   const [days, setDays] = useState(30);
+  const [warehouseId, setWarehouseId] = useState('');
   const [bucket, setBucket] = useState<SlowBucket | null>(null);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [exporting, setExporting] = useState(false);
 
   const { data, isLoading, error, isFetching } = useQuery<SlowMoving>({
-    queryKey: ['report', 'slow-moving', companyId, days],
-    queryFn: () => reportService.slowMoving(companyId, days),
+    queryKey: ['report', 'slow-moving', companyId, days, warehouseId],
+    queryFn: () => reportService.slowMoving(companyId, days, warehouseId),
     enabled: !!companyId,
     placeholderData: keepPreviousData,
   });
@@ -106,14 +108,11 @@ const SlowMovingReport: React.FC = () => {
   };
 
   return (
-    <Layout>
+    <>
       <div className="w-full space-y-5">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">الأصناف الراكدة</h1>
-            <p className="mt-1 text-sm text-gray-600">أصناف موجودة في المخزون ولم تُبع منذ مدة، والفلوس المحبوسة فيها بسعر التكلفة.</p>
-          </div>
+        <PageHeader title="الأصناف الراكدة" subtitle="أصناف موجودة في المخزون ولم تُبع منذ مدة، والفلوس المحبوسة فيها بسعر التكلفة.">
           <div className="flex flex-wrap items-center gap-2">
+            <WarehousePicker compact allowAll value={warehouseId} onChange={id => reset(() => { setWarehouseId(id); setBucket(null); })} />
             <div role="radiogroup" aria-label="لم تُبع منذ" className="flex h-9 overflow-hidden rounded-lg border border-gray-200 bg-white text-sm font-medium">
               {PERIODS.map((d, i) => (
                 <button
@@ -136,7 +135,7 @@ const SlowMovingReport: React.FC = () => {
             <HeaderAction icon={Printer} label="طباعة" onClick={handlePrint} busy={printing} disabled={!shown.length} />
             <HeaderAction icon={Download} label="Excel" onClick={handleExport} busy={exporting} disabled={!shown.length} />
           </div>
-        </div>
+        </PageHeader>
 
         {error ? (
           <LoadError />
@@ -195,7 +194,7 @@ const SlowMovingReport: React.FC = () => {
                 <Empty text={data.rows.length ? 'لا توجد نتائج مطابقة' : `كل الأصناف بيعت خلال آخر ${days} يوم`} />
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[46rem] text-sm">
+                  <table className="rtable w-full min-w-[46rem] text-sm">
                     <thead className="bg-gray-50">
                       <tr>
                         <Th>المنتج</Th>
@@ -242,7 +241,7 @@ const SlowMovingReport: React.FC = () => {
           </div>
         )}
       </div>
-    </Layout>
+    </>
   );
 };
 

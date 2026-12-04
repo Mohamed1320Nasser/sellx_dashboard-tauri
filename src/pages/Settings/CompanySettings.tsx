@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { Layout } from "@/components/layout";
+import { PageHeader } from '../../components/ui';
 import { Card, Button } from "@/components/ui";
 import { useSessionAuthStore } from "@/stores/sessionAuthStore";
 import {
@@ -18,7 +18,10 @@ import {
   Loader2,
   CheckCircle,
   XCircle,
+  Plus,
+  X,
 } from "lucide-react";
+import { MAX_COMPANY_PHONES, cleanPhone, joinPhones, phoneProblem, splitPhones } from "@/utils/companyPhones";
 import { toast } from "react-hot-toast";
 import { PriceManagementSettings } from "@/components/settings/PriceManagementSettings";
 import { ScaleBarcodeSettings } from "@/components/settings/ScaleBarcodeSettings";
@@ -41,10 +44,26 @@ export default function CompanySettings() {
   const [formData, setFormData] = useState({
     name: "",
     email: "",
-    phone: "",
     address: "",
     taxNumber: "",
   });
+
+  // Up to 3 numbers; all of them print on invoices and receipts
+  const [phones, setPhones] = useState<string[]>([""]);
+  const [phoneErrors, setPhoneErrors] = useState<(string | null)[]>([]);
+  const phoneRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const setPhone = (i: number, value: string) => {
+    setPhones((prev) => prev.map((p, j) => (j === i ? cleanPhone(value) : p)));
+    setPhoneErrors((prev) => prev.map((e, j) => (j === i ? null : e)));
+  };
+  const addPhone = () => {
+    setPhones((prev) => [...prev, ""]);
+    setTimeout(() => phoneRefs.current[phones.length]?.focus(), 0);
+  };
+  const removePhone = (i: number) => {
+    setPhones((prev) => (prev.length > 1 ? prev.filter((_, j) => j !== i) : [""]));
+    setPhoneErrors((prev) => prev.filter((_, j) => j !== i));
+  };
 
   // Logo state
   const [logoFile, setLogoFile] = useState<File | null>(null);
@@ -57,10 +76,13 @@ export default function CompanySettings() {
       setFormData({
         name: companyProfile.name || "",
         email: companyProfile.email || "",
-        phone: companyProfile.phone || "",
         address: companyProfile.address || "",
         taxNumber: companyProfile.taxNumber || "",
       });
+
+      const saved = splitPhones(companyProfile.phone);
+      setPhones(saved.length ? saved : [""]);
+      setPhoneErrors([]);
 
       // Set logo preview if company has logoUrl from backend
       if (companyProfile.logoUrl) {
@@ -113,13 +135,22 @@ export default function CompanySettings() {
       return;
     }
 
+    const errors = phones.map((p) => (p ? phoneProblem(p) : null));
+    if (errors.some(Boolean)) {
+      setPhoneErrors(errors);
+      phoneRefs.current[errors.findIndex(Boolean)]?.focus();
+      toast.error("تحقق من أرقام الهاتف");
+      return;
+    }
+
     try {
       await updateMutation.mutateAsync({
         data: {
           companyId,
           name: formData.name,
           email: formData.email,
-          phone: formData.phone || undefined,
+          // "" removes the numbers; otherwise "010… / 011…"
+          phone: joinPhones(phones),
           address: formData.address || undefined,
           taxNumber: formData.taxNumber || undefined,
         },
@@ -143,7 +174,7 @@ export default function CompanySettings() {
 
   if (isLoading) {
     return (
-      <Layout>
+      <>
         <div className="w-full space-y-6">
           <Card padding="lg">
             <div className="flex items-center justify-center py-12">
@@ -152,13 +183,13 @@ export default function CompanySettings() {
             </div>
           </Card>
         </div>
-      </Layout>
+      </>
     );
   }
 
   if (error) {
     return (
-      <Layout>
+      <>
         <div className="w-full space-y-6">
           <Card padding="lg">
             <div className="flex flex-col items-center justify-center py-12">
@@ -172,21 +203,15 @@ export default function CompanySettings() {
             </div>
           </Card>
         </div>
-      </Layout>
+      </>
     );
   }
 
   return (
-    <Layout>
+    <>
       <div className="w-full space-y-6">
         {/* Header */}
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">إعدادات الشركة</h1>
-            <p className="text-gray-600 mt-1">
-              تعديل بيانات الشركة والشعار
-            </p>
-          </div>
+        <PageHeader title="إعدادات الشركة" subtitle="تعديل بيانات الشركة والشعار">
           {companyProfile?.status && (
             <div
               className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-sm font-medium ${
@@ -209,7 +234,7 @@ export default function CompanySettings() {
                 : "مرفوضة"}
             </div>
           )}
-        </div>
+        </PageHeader>
 
         <form onSubmit={handleSubmit}>
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -316,20 +341,60 @@ export default function CompanySettings() {
                     />
                   </div>
 
-                  {/* Phone */}
+                  {/* Phones: up to 3, all printed on invoices */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label htmlFor="company-phone-0" className="block text-sm font-medium text-gray-700 mb-2">
                       <Phone className="w-4 h-4 inline-block ml-1" />
-                      رقم الهاتف
+                      أرقام الهاتف
+                      <span className="mr-1 text-xs font-normal text-gray-400">حتى {MAX_COMPANY_PHONES} أرقام · تظهر كلها في الفواتير والإيصالات</span>
                     </label>
-                    <input
-                      type="tel"
-                      name="phone"
-                      value={formData.phone}
-                      onChange={handleInputChange}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all"
-                      placeholder="05xxxxxxxx"
-                    />
+                    <div className="space-y-2">
+                      {phones.map((p, i) => (
+                        <div key={i}>
+                          <div className="flex gap-2">
+                            <input
+                              ref={(el) => {
+                                phoneRefs.current[i] = el;
+                              }}
+                              id={`company-phone-${i}`}
+                              type="tel"
+                              inputMode="numeric"
+                              dir="ltr"
+                              value={p}
+                              onChange={(e) => setPhone(i, e.target.value)}
+                              aria-label={`رقم الهاتف ${i + 1}`}
+                              aria-invalid={!!phoneErrors[i]}
+                              className={`w-full px-4 py-3 border rounded-xl text-right focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all ${
+                                phoneErrors[i] ? "border-red-400" : "border-gray-300"
+                              }`}
+                              placeholder={i === 0 ? "01xxxxxxxxx" : "رقم إضافي"}
+                            />
+                            {(phones.length > 1 || p) && (
+                              <button
+                                type="button"
+                                onClick={() => removePhone(i)}
+                                aria-label={`حذف الرقم ${i + 1}`}
+                                title="حذف الرقم"
+                                className="flex-shrink-0 rounded-xl border border-gray-200 px-3 text-gray-400 hover:bg-gray-50 hover:text-gray-700"
+                              >
+                                <X className="h-4 w-4" />
+                              </button>
+                            )}
+                          </div>
+                          {phoneErrors[i] && <p className="mt-1 text-xs text-red-600">{phoneErrors[i]}</p>}
+                        </div>
+                      ))}
+                    </div>
+                    {phones.length < MAX_COMPANY_PHONES && phones[phones.length - 1] && (
+                      <button
+                        type="button"
+                        onClick={addPhone}
+                        className="mt-2 inline-flex items-center gap-1 rounded-lg px-2 py-1 text-sm font-medium text-primary-700 hover:bg-primary-50"
+                      >
+                        <Plus className="h-4 w-4" />
+                        إضافة رقم آخر
+                      </button>
+                    )}
                   </div>
 
                   {/* Tax Number */}
@@ -403,6 +468,6 @@ export default function CompanySettings() {
           <ScaleBarcodeSettings companyId={companyId} canEdit={role === "ADMIN"} />
         </div>
       </div>
-    </Layout>
+    </>
   );
 }

@@ -16,7 +16,7 @@ export enum PaymentStatus {
   CANCELLED = "CANCELLED",
 }
 
-export type PaymentMethodCode = "CASH" | "CARD" | "MOBILE_WALLET" | "BANK_TRANSFER";
+export type PaymentMethodCode = "CASH" | "CARD" | "MOBILE_WALLET" | "BANK_TRANSFER" | "CHECK";
 
 interface PartyRef {
   id: number;
@@ -59,6 +59,12 @@ export interface PaymentDetail extends Payment {
   documentRemaining: number | null;
   /** the drawer movement(s) of a cash payment */
   drawer: PaymentDrawerMovement[];
+  /** a CHECK payment's cheque */
+  cheque?: { id: string; number: string; bankName: string; dueDay: string; status: "PENDING" | "CLEARED" | "BOUNCED"; amount: number } | null;
+  /** the treasury account it went into / came out of (managers only) */
+  account?: { id: string; name: string } | null;
+  chequeId?: string | null;
+  accountId?: string | null;
   /** the viewer may edit / delete */
   canManage: boolean;
 }
@@ -106,6 +112,12 @@ export interface CreatePaymentRequest {
   reference?: string;
   notes?: string;
   paymentDate?: string;
+  /** treasury account (default: the method's default account) */
+  accountId?: string;
+  /** CHECK only */
+  chequeNumber?: string;
+  chequeBank?: string;
+  chequeDueDate?: string;
 }
 
 export interface UpdatePaymentRequest {
@@ -124,6 +136,10 @@ export interface CollectFromClientRequest {
   reference?: string;
   notes?: string;
   paymentDate?: string;
+  accountId?: string;
+  chequeNumber?: string;
+  chequeBank?: string;
+  chequeDueDate?: string;
 }
 
 export interface CollectFromClientResult {

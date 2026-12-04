@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Receipt, DollarSign, Calendar, User, Edit, Trash2, FileText } from 'lucide-react';
-import { Layout } from '../components/layout';
 import { Button, Card, Badge, ConfirmDialog } from '../components/ui';
 import { PermissionGuard } from '../components/common/PermissionGuard';
 import { useSessionAuthStore } from '../stores/sessionAuthStore';
@@ -10,7 +9,7 @@ import { formatCurrency } from '../utils/currencyUtils';
 import { format } from 'date-fns';
 import { ar } from 'date-fns/locale';
 import type { Expense } from '../types';
-import { HeaderAction } from '../components/common/HeaderAction';
+import { HeaderAction } from '../components/ui/HeaderAction';
 
 const ExpenseDetails: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -59,20 +58,20 @@ const ExpenseDetails: React.FC = () => {
 
   if (isLoading) {
     return (
-      <Layout>
+      <>
         <div className="w-full max-w-4xl mx-auto flex justify-center items-center py-20">
           <div className="text-center">
             <div className="w-16 h-16 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
             <p className="text-gray-600">جاري تحميل تفاصيل المصروف...</p>
           </div>
         </div>
-      </Layout>
+      </>
     );
   }
 
   if (error || !expense) {
     return (
-      <Layout>
+      <>
         <div className="w-full max-w-4xl mx-auto py-20 text-center">
           <Receipt className="w-16 h-16 text-gray-400 mx-auto mb-4" />
           <h2 className="text-2xl font-bold text-gray-900 mb-2">المصروف غير موجود</h2>
@@ -82,14 +81,14 @@ const ExpenseDetails: React.FC = () => {
             العودة إلى قائمة المصروفات
           </Button>
         </div>
-      </Layout>
+      </>
     );
   }
 
   const isLowStock = false; // Not applicable for expenses
 
   return (
-    <Layout>
+    <>
       <div className="w-full max-w-4xl mx-auto space-y-6">
         {/* Header */}
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -102,7 +101,7 @@ const ExpenseDetails: React.FC = () => {
               <ArrowLeft className="w-4 h-4" />
             </Button>
             <div>
-              <h1 className="text-xl font-bold text-gray-900">تفاصيل المصروف</h1>
+              <h1 className="text-2xl font-bold text-gray-900">تفاصيل المصروف</h1>
               <p className="text-sm text-gray-600 mt-1">
                 رقم المصروف: {expense.expenseNumber}
               </p>
@@ -246,7 +245,7 @@ const ExpenseDetails: React.FC = () => {
           isLoading={deleteMutation.isPending}
         />
       </div>
-    </Layout>
+    </>
   );
 };
 

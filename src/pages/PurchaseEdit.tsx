@@ -2,7 +2,6 @@ import React, { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Info, Save } from "lucide-react";
-import { Layout } from "../components/layout";
 import { Button, Card, DatePicker, Input, Select, Textarea } from "../components/ui";
 import { useSessionAuthStore } from "../stores/sessionAuthStore";
 import { useSuppliers } from "../hooks/api/useSuppliers";
@@ -72,7 +71,7 @@ const PurchaseEdit: React.FC = () => {
   };
 
   return (
-    <Layout>
+    <>
       <div className="w-full max-w-3xl mx-auto space-y-6" dir="rtl">
         <div className="flex items-center gap-4">
           <Button variant="ghost" onClick={() => navigate(`/purchases/${id}`)}>
@@ -138,7 +137,7 @@ const PurchaseEdit: React.FC = () => {
           )}
         </Card>
       </div>
-    </Layout>
+    </>
   );
 };
 

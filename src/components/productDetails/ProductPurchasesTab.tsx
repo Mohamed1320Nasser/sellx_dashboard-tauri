@@ -7,8 +7,8 @@ import { productHistoryService, type ProductPurchases } from '../../services/pro
 import { formatCurrency, formatNumber } from '../../utils';
 import { formatQty } from '../../utils/quantity';
 import { exportReportToExcel } from '../../utils/reportExport';
-import { CARD, EXPORT_LIMIT, PAGE_SIZE, rangeLabel, rangeQuery, shopDate, type HistoryRange } from './historyRange';
-import { Empty, LoadError, Loading, Pager, RangeBar, Th, Tile } from './HistoryParts';
+import { CARD, EXPORT_LIMIT, PAGE_SIZE, rangeLabel, rangeQuery, shopDate, type HistoryRange } from '../ui/historyRange';
+import { Empty, LoadError, Loading, Pager, RangeBar, Th, Tile } from '../ui/DataParts';
 
 type Props = { productId: string; productName: string; companyId: number; companyName?: string; range: HistoryRange; onRange: (r: HistoryRange) => void };
 
@@ -90,7 +90,7 @@ const ProductPurchasesTab: React.FC<Props> = ({ productId, productName, companyI
             <Empty text={`لم يُشترَ هذا المنتج في ${rangeLabel(range)}`} />
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="rtable w-full text-sm">
                 <thead className="bg-gray-50">
                   <tr>
                     <Th>التاريخ</Th>

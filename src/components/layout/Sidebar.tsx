@@ -1,40 +1,11 @@
 import { Link } from 'react-router-dom';
 import { APP_VERSION } from '../../utils/appVersion';
 import React, { useRef, useEffect } from 'react';
-import { NavLink } from 'react-router-dom';
-import {
-    LayoutDashboard,
-    Users,
-    Package,
-    ShoppingCart,
-    Receipt,
-    BarChart3,
-    UserCheck,
-    Settings,
-    History,
-    Menu,
-    X,
-    Folder,
-    Archive,
-    Truck,
-    UserPlus,
-    CreditCard,
-    TrendingUp,
-    ClipboardCheck,
-    Tags,
-    FileText,
-    Calculator,
-    Calendar,
-    DollarSign,
-    RotateCcw,
-    User,
-    Printer,
-    Clock,
-    Cog,
-    Building2,
-    Wallet,
-    CloudOff,
-} from 'lucide-react';
+import { useLocation } from 'react-router-dom';
+import { NAV_GROUPS, NAV_TOP, PAGES, type Perm } from '../../config/pages';
+import { Menu, X, FileText, User } from 'lucide-react';
+import { shortcutFor } from '../../utils/shortcuts';
+import { useAlerts } from '../../hooks/api/useAlerts';
 import { useSessionAuthStore } from '../../stores/sessionAuthStore';
 import { useUIStore } from '../../stores/uiStore';
 import { PermissionGuard } from '../common/PermissionGuard';
@@ -49,236 +20,23 @@ interface NavigationItem {
     children?: NavigationItem[];
 }
 
+// built from config/pages: the same names and permissions as the header, the page guard and the search
+const toItem = (path: string): NavigationItem => {
+    const def = PAGES[path];
+    return { name: def.title, href: path, icon: def.icon ?? FileText, permission: def.permission ?? undefined };
+};
 const navigationItems: NavigationItem[] = [
-    {
-        name: 'لوحة التحكم',
-        href: '/',
-        icon: LayoutDashboard,
-        permission: 'canViewDashboard',
-    },
-    {
-        name: 'المخزون',
-        href: '/inventory',
-        icon: Package,
-        permissions: ['canViewProducts', 'canViewCategories', 'canViewSuppliers'],
-        children: [
-            {
-                name: 'الفئات',
-                href: '/categories',
-                icon: Folder,
-                permission: 'canViewCategories',
-            },
-            {
-                name: 'المنتجات',
-                href: '/products',
-                icon: Archive,
-                permission: 'canViewProducts',
-            },
-            {
-                name: 'الموردين',
-                href: '/suppliers',
-                icon: Truck,
-                permission: 'canViewSuppliers',
-            },
-            {
-                name: 'العملاء',
-                href: '/clients',
-                icon: UserPlus,
-                permission: 'canViewClients',
-            },
-        ],
-    },
-    {
-        name: 'العمليات',
-        href: '/operations',
-        icon: ShoppingCart,
-        permissions: ['canViewSales', 'canViewQuotes', 'canViewPurchases', 'canViewPayments', 'canViewReturns'],
-        children: [
-            {
-                name: 'المبيعات',
-                href: '/sales',
-                icon: Receipt,
-                permission: 'canViewSales',
-            },
-            {
-                name: 'العروض السعرية',
-                href: '/quotes',
-                icon: FileText,
-                permission: 'canViewQuotes',
-            },
-            {
-                name: 'المشتريات',
-                href: '/purchases',
-                icon: ShoppingCart,
-                permission: 'canViewPurchases',
-            },
-            {
-                name: 'المدفوعات',
-                href: '/payments',
-                icon: CreditCard,
-                permission: 'canViewPayments',
-            },
-            {
-                name: 'حركة المخزون',
-                href: '/stock-movements',
-                icon: TrendingUp,
-                permission: 'canViewStockMovements',
-            },
-            {
-                name: 'جرد المخزون',
-                href: '/stocktakes',
-                icon: ClipboardCheck,
-                permission: 'canViewProducts',
-            },
-            {
-                name: 'قوائم الأسعار',
-                href: '/price-lists',
-                icon: Tags,
-                permission: 'canEditProducts',
-            },
-            {
-                name: 'مرتجعات المبيعات',
-                href: '/returns',
-                icon: RotateCcw,
-                permission: 'canViewReturns',
-            },
-            {
-                name: 'مرتجعات المشتريات',
-                href: '/purchases/returns',
-                icon: RotateCcw,
-                permission: 'canCreatePurchases',
-            },
-        ],
-    },
-    {
-        name: 'التقارير',
-        href: '/reports',
-        icon: BarChart3,
-        permissions: ['canViewFinancialReports', 'canViewAnalytics'],
-        children: [
-            {
-                name: 'كل التقارير',
-                href: '/reports',
-                icon: Receipt,
-                permission: 'canViewFinancialReports',
-            },
-            {
-                name: 'تقرير نهاية اليوم',
-                href: '/reports/end-of-day',
-                icon: ClipboardCheck,
-                permission: 'canViewFinancialReports',
-            },
-            {
-                name: 'التقارير المالية',
-                href: '/financial-reports',
-                icon: Calculator,
-                permission: 'canViewFinancialReports',
-            },
-            {
-                name: 'تقرير الفئات',
-                href: '/category-report',
-                icon: Folder,
-                permission: 'canViewFinancialReports',
-            },
-            {
-                name: 'التحليلات',
-                href: '/analytics',
-                icon: BarChart3,
-                permission: 'canViewAnalytics',
-            },
-        ],
-    },
-    {
-        name: 'المصروفات',
-        href: '/expenses-section',
-        icon: Wallet,
-        permission: 'canManageExpenses',
-        children: [
-            {
-                name: 'المصروفات',
-                href: '/expenses',
-                icon: Receipt,
-                permission: 'canManageExpenses',
-            },
-            {
-                name: 'تصنيفات المصروفات',
-                href: '/expense-categories',
-                icon: Folder,
-                permission: 'canManageExpenses',
-            },
-        ],
-    },
-    {
-        name: 'الموارد البشرية',
-        href: '/hr',
-        icon: UserCheck,
-        permissions: ['canViewUsers', 'canViewAbsences', 'canViewSalaries'],
-        children: [
-            {
-                name: 'إدارة المستخدمين',
-                href: '/users',
-                icon: Users,
-                permission: 'canViewUsers',
-            },
-            {
-                name: 'إدارة الغياب',
-                href: '/absences',
-                icon: Calendar,
-                permission: 'canViewAbsences',
-            },
-            {
-                name: 'إدارة الرواتب',
-                href: '/salaries',
-                icon: DollarSign,
-                permission: 'canViewSalaries',
-            },
-        ],
-    },
-    {
-        name: 'صناديق النقد',
-        href: '/cash-registers',
-        icon: DollarSign,
-        permission: 'canViewSales',
-    },
-    {
-        name: 'الورديات',
-        href: '/shifts',
-        icon: Clock,
-        permission: 'canViewSales',
-    },
-    {
-        name: 'الإعدادات',
-        href: '/settings',
-        icon: Settings,
-        permissions: ['canManageUserRoles', 'canDeleteUsers'],
-        children: [
-            {
-                name: 'إعدادات الطابعة',
-                href: '/settings/printer',
-                icon: Printer,
-                permission: 'canManageUserRoles',
-            },
-            {
-                name: 'إعدادات الشركة',
-                href: '/settings/company',
-                icon: Building2,
-                permission: 'canManageUserRoles',
-            },
-            {
-                name: 'سجل العمليات',
-                href: '/settings/audit-log',
-                icon: History,
-                permission: 'canManageUserRoles',
-            },
-            {
-                name: 'البيع بدون إنترنت',
-                href: '/settings/offline',
-                icon: CloudOff,
-                permission: 'canManageUserRoles',
-            },
-        ],
-    },
+    ...NAV_TOP.map(toItem),
+    ...NAV_GROUPS.map((g) => {
+        const children = g.items.map(toItem);
+        const perms = [...new Set(children.map((c) => c.permission).filter(Boolean))] as Perm[];
+        return { name: g.name, href: `group:${g.name}`, icon: g.icon, permissions: perms, children };
+    }),
 ];
+const NAV_HREFS = navigationItems.flatMap((i) => (i.children ? i.children.map((c) => c.href) : [i.href]));
+/** the menu item for a URL: the longest one it starts with (/sales/12 → المبيعات, /sales/create → نقطة البيع) */
+const activeHrefFor = (pathname: string) =>
+    NAV_HREFS.filter((h) => (h === '/' ? pathname === '/' : pathname === h || pathname.startsWith(h + '/'))).sort((a, b) => b.length - a.length)[0];
 
 // Store scroll position outside component to persist across renders
 const SIDEBAR_SCROLL_KEY = 'sidebar-scroll-position';
@@ -287,6 +45,8 @@ const Sidebar: React.FC = () => {
     const { user } = useSessionAuthStore();
     const { sidebarCollapsed, toggleSidebar } = useUIStore();
     const navRef = useRef<HTMLElement>(null);
+    const { data: alerts } = useAlerts();
+    const alertCount = alerts ? alerts.counts.lowStock + alerts.counts.overdueSales + alerts.counts.duplicateProducts + alerts.counts.duplicatePhones : 0;
     const isRestoringRef = useRef(false);
 
     // Restore scroll position on mount
@@ -311,6 +71,22 @@ const Sidebar: React.FC = () => {
         }
     }, []);
 
+    // the current page's item stays visible (after a reload, or when the rail switches mode)
+    const { pathname } = useLocation();
+    const activeHref = activeHrefFor(pathname);
+    useEffect(() => {
+        const nav = navRef.current;
+        if (!nav) return;
+        const t = setTimeout(() => {
+            const active = nav.querySelector<HTMLElement>('a[aria-current="page"]');
+            if (!active) return;
+            const a = active.getBoundingClientRect();
+            const n = nav.getBoundingClientRect();
+            if (a.top < n.top || a.bottom > n.bottom) active.scrollIntoView({ block: 'center' });
+        }, 120);
+        return () => clearTimeout(t);
+    }, [pathname, sidebarCollapsed]);
+
     // Save scroll position on scroll
     useEffect(() => {
         const navElement = navRef.current;
@@ -329,6 +105,7 @@ const Sidebar: React.FC = () => {
     const renderNavigationItem = (item: NavigationItem, level = 0) => {
         const Icon = item.icon;
         const hasChildren = item.children && item.children.length > 0;
+        const isActive = item.href === activeHref;
 
         // Use PermissionGuard to check permissions
         return (
@@ -340,7 +117,12 @@ const Sidebar: React.FC = () => {
                 hide={true}
             >
                 {/* If item has children, render as a non-clickable header */}
-                {hasChildren && level === 0 ? (
+                {hasChildren && level === 0 && sidebarCollapsed ? (
+                    // collapsed rail: the group's pages as icons (with tooltips), the group shown as a divider
+                    <div className="space-y-1 border-t border-secondary-700/60 pt-2 first:border-t-0 first:pt-0" role="group" aria-label={item.name}>
+                        {item.children!.map((child) => renderNavigationItem(child, level + 1))}
+                    </div>
+                ) : hasChildren && level === 0 ? (
                     <div className="relative group">
                         <div className={`flex items-center px-3 py-2.5 text-sm font-semibold text-gray-300 bg-secondary-800/50 rounded-xl mb-2 transition-all duration-200 ${sidebarCollapsed ? 'justify-center' : ''}`}>
                             <Icon className={`w-5 h-5 ${sidebarCollapsed ? 'mx-auto' : 'ml-2'}`} />
@@ -365,28 +147,36 @@ const Sidebar: React.FC = () => {
                 ) : (
                     /* If item has no children or is a child item, render as clickable link */
                     <div className="relative group">
-                        <NavLink
+                        <Link
                             to={item.href}
-                            // a page with its own sub-pages in the menu ("كل التقارير") is active only on itself
-                            end={item.href === '/reports'}
-                            className={({ isActive }) =>
+                            aria-current={isActive ? 'page' : undefined}
+                            className={
                                 `flex items-center px-3 py-2.5 text-sm font-medium rounded-xl transition-all duration-200 transform ${
                                     isActive
-                                        ? 'bg-primary-600 text-white shadow-lg shadow-primary-500/30 scale-105 border-r-4 border-primary-400'
-                                        : 'text-gray-300 hover:bg-secondary-700/70 hover:text-white hover:scale-102'
-                                } ${level > 0 ? 'mr-4' : ''} ${sidebarCollapsed ? 'justify-center' : ''}`
+                                        ? 'bg-primary-600 text-white shadow-lg shadow-primary-500/30 border-r-4 border-primary-400'
+                                        : 'text-gray-300 hover:bg-secondary-700/70 hover:text-white'
+                                } ${level > 0 && !sidebarCollapsed ? 'mr-4' : ''} ${sidebarCollapsed ? 'justify-center' : ''}`
                             }
                             title={sidebarCollapsed ? item.name : undefined}
+                            aria-label={sidebarCollapsed ? item.name : undefined}
                         >
-                            {({ isActive }) => (
+                            {(
                                 <>
                                     <Icon className={`w-5 h-5 transition-colors duration-200 ${sidebarCollapsed ? 'mx-auto' : 'ml-2'} ${isActive ? 'text-white' : 'text-gray-400'}`} />
                                     {!sidebarCollapsed && (
                                         <span className="truncate">{item.name}</span>
                                     )}
+                                    {!sidebarCollapsed && item.href === '/alerts' && alertCount > 0 && (
+                                        <span className="mr-2 rounded-full bg-amber-500 px-1.5 text-[11px] font-bold leading-5 text-white">{alertCount > 99 ? '99+' : alertCount}</span>
+                                    )}
+                                    {!sidebarCollapsed && shortcutFor(item.href) && (
+                                        <kbd className={`mr-auto rounded border max-md:hidden px-1 font-mono text-[10px] leading-4 ${isActive ? 'border-white/30 text-white/80' : 'border-secondary-600 text-gray-500'}`} dir="ltr">
+                                            {shortcutFor(item.href)!.label}
+                                        </kbd>
+                                    )}
                                 </>
                             )}
-                        </NavLink>
+                        </Link>
 
                         {/* Tooltip for collapsed state */}
                         {sidebarCollapsed && (
@@ -414,8 +204,8 @@ const Sidebar: React.FC = () => {
             <div
                 className={`h-screen bg-gradient-to-b from-secondary-900 via-secondary-800 to-secondary-900 border-l border-secondary-700 shadow-2xl transition-all duration-300 ease-in-out ${
                     sidebarCollapsed
-                        ? 'w-16'
-                        : 'w-64'
+                        ? 'w-16 max-md:hidden'
+                        : 'w-64 max-md:w-[80vw] max-md:max-w-xs'
                 } fixed inset-y-0 right-0 z-50 lg:z-auto flex-shrink-0`}
             >
                 <div className="h-full flex flex-col">
@@ -438,12 +228,15 @@ const Sidebar: React.FC = () => {
                                 <span className="text-white font-bold text-lg">S</span>
                             </div>
                         )}
+                        {!sidebarCollapsed && (
                         <button
                             onClick={toggleSidebar}
+                            aria-label="إغلاق القائمة"
                             className="p-2 rounded-lg hover:bg-secondary-700/50 text-gray-400 hover:text-white transition-all duration-200 lg:hidden"
                         >
                             <X className="w-5 h-5" />
                         </button>
+                        )}
                     </div>
 
                     {/* Fixed Navigation with Independent Scrolling */}
@@ -501,7 +294,10 @@ const Sidebar: React.FC = () => {
                                     {APP_VERSION}
                                 </Link>
                                 <button
+                                    type="button"
                                     onClick={toggleSidebar}
+                                    aria-label="إظهار القائمة كاملة"
+                                    title="إظهار القائمة كاملة"
                                     className="w-full flex items-center justify-center p-2 text-gray-400 hover:bg-secondary-700/50 hover:text-white rounded-lg transition-all duration-200"
                                 >
                                     <Menu className="w-4 h-4" />

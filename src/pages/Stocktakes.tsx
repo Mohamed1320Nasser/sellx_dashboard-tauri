@@ -1,12 +1,13 @@
 import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ClipboardCheck, Plus, ArrowLeft, Eye } from "lucide-react";
-import { Layout } from "../components/layout";
 import { Button, DataTable, Modal } from "../components/ui";
 import type { Column } from "../components/ui/DataTable";
 import { useSessionAuthStore } from "../stores/sessionAuthStore";
 import { useCategories } from "../hooks/api/useCategories";
 import { useStartStocktake, useStocktakes } from "../hooks/api/useStocktakes";
+import { useWarehouses } from "../hooks/api/useWarehouses";
+import WarehousePicker from "../components/common/WarehousePicker";
 import type { Stocktake, StocktakeStatus } from "../services/stocktakeService";
 import { formatCurrency, formatNumber } from "../utils/currencyUtils";
 import { formatDateTime } from "../utils/dateUtils";
@@ -29,6 +30,8 @@ const Stocktakes: React.FC = () => {
   const [status, setStatus] = useState<StocktakeStatus | "">("");
   const [showStart, setShowStart] = useState(false);
   const [categoryId, setCategoryId] = useState("");
+  const [warehouseId, setWarehouseId] = useState("");
+  const { multi } = useWarehouses();
   const [notes, setNotes] = useState("");
 
   const { data, isLoading } = useStocktakes({ companyId, page, limit: pageSize, ...(status && { status }) });
@@ -43,7 +46,7 @@ const Stocktakes: React.FC = () => {
 
   const start = async () => {
     try {
-      const res = await startMutation.mutateAsync({ companyId, ...(categoryId && { categoryId }), ...(notes.trim() && { notes: notes.trim() }) });
+      const res = await startMutation.mutateAsync({ companyId, ...(warehouseId && { warehouseId }), ...(categoryId && { categoryId }), ...(notes.trim() && { notes: notes.trim() }) });
       setShowStart(false);
       setCategoryId("");
       setNotes("");
@@ -59,15 +62,21 @@ const Stocktakes: React.FC = () => {
         key: "stocktakeNumber",
         label: "رقم الجرد",
         render: (s: Stocktake) => (
-          <button type="button" onClick={() => navigate(`/stocktakes/${s.id}`)} className="font-mono font-semibold text-indigo-700 hover:underline">
+          <button type="button" onClick={() => navigate(`/stocktakes/${s.id}`)} className="font-mono font-semibold text-primary-700 hover:underline">
             {s.stocktakeNumber}
           </button>
         ),
       },
       {
         key: "scope",
+        mobile: "hide",
         label: "النطاق",
-        render: (s: Stocktake) => <span className="text-gray-700">{s.category ? `فئة: ${s.category.name}` : "كل المنتجات"}</span>,
+        render: (s: Stocktake) => (
+          <span className="text-gray-700">
+            {multi && s.warehouse ? `${s.warehouse.name} · ` : ""}
+            {s.category ? `فئة: ${s.category.name}` : "كل المنتجات"}
+          </span>
+        ),
       },
       {
         key: "status",
@@ -122,15 +131,15 @@ const Stocktakes: React.FC = () => {
         ),
       },
     ],
-    [navigate]
+    [navigate, multi]
   );
 
   return (
-    <Layout>
+    <>
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 bg-gradient-to-br from-indigo-500 to-indigo-600 rounded-xl flex items-center justify-center shadow-lg shadow-indigo-500/30">
+            <div className="w-12 h-12 bg-gradient-to-br from-primary-500 to-primary-600 rounded-xl flex items-center justify-center shadow-lg shadow-primary-500/30">
               <ClipboardCheck className="w-6 h-6 text-white" />
             </div>
             <div>
@@ -177,7 +186,7 @@ const Stocktakes: React.FC = () => {
                 setPage(1);
               }}
               className={`px-4 py-2 rounded-lg text-sm font-medium border transition ${
-                status === value ? "bg-indigo-600 text-white border-indigo-600" : "bg-white text-gray-700 border-gray-200 hover:bg-gray-50"
+                status === value ? "bg-primary-600 text-white border-primary-600" : "bg-white text-gray-700 border-gray-200 hover:bg-gray-50"
               }`}
             >
               {label}
@@ -186,6 +195,7 @@ const Stocktakes: React.FC = () => {
         </div>
 
         <DataTable<Stocktake>
+            rowHref={(r) => `/stocktakes/${r.id}`}
           title="عمليات الجرد"
           data={stocktakes}
           columns={columns}
@@ -206,12 +216,13 @@ const Stocktakes: React.FC = () => {
 
       <Modal isOpen={showStart} onClose={() => setShowStart(false)} title="بدء جرد جديد" size="md">
         <div className="space-y-4">
+          <WarehousePicker value={warehouseId} onChange={setWarehouseId} label="أي مخزن؟" helper="يُعد ما في هذا المخزن فقط، والفروق تُطبق عليه" />
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">ماذا تريد أن تجرد؟</label>
             <select
               value={categoryId}
               onChange={(e) => setCategoryId(e.target.value)}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-indigo-500 focus:ring-indigo-500"
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-primary-500 focus:ring-primary-500"
             >
               <option value="">كل المنتجات</option>
               {categories.map((c) => (
@@ -227,7 +238,7 @@ const Stocktakes: React.FC = () => {
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               rows={2}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-indigo-500 focus:ring-indigo-500"
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-primary-500 focus:ring-primary-500"
               placeholder="مثال: جرد نهاية الشهر"
             />
           </div>
@@ -244,7 +255,7 @@ const Stocktakes: React.FC = () => {
           </div>
         </div>
       </Modal>
-    </Layout>
+    </>
   );
 };
 

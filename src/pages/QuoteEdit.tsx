@@ -1,7 +1,6 @@
 import React, { useMemo } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { AlertCircle, Loader2 } from "lucide-react";
-import { Layout } from "../components/layout";
 import QuoteForm from "../components/quotes/QuoteForm";
 import { fromQuote, rememberTerms, toRequest, type QuoteFormState } from "../components/quotes/quoteFormModel";
 import { useQuote, useUpdateQuote } from "../hooks/api/useQuotes";
@@ -32,17 +31,17 @@ const QuoteEdit: React.FC = () => {
 
   if (isLoading || (!quote && !initial)) {
     return (
-      <Layout>
+      <>
         <div className="flex justify-center py-20 text-gray-400">
           <Loader2 className="h-6 w-6 animate-spin" />
         </div>
-      </Layout>
+      </>
     );
   }
 
   if (quote?.convertedToSaleId) {
     return (
-      <Layout>
+      <>
         <div className="mx-auto max-w-lg py-16 text-center">
           <AlertCircle className="mx-auto mb-3 h-12 w-12 text-amber-500" />
           <h1 className="mb-2 text-lg font-semibold text-gray-900">لا يمكن تعديل هذا العرض</h1>
@@ -51,12 +50,12 @@ const QuoteEdit: React.FC = () => {
             عرض العرض
           </Link>
         </div>
-      </Layout>
+      </>
     );
   }
 
   return (
-    <Layout>
+    <>
       {initial && (
         <QuoteForm
           title={
@@ -77,7 +76,7 @@ const QuoteEdit: React.FC = () => {
           onCancel={() => navigate(`/quotes/${id}`)}
         />
       )}
-    </Layout>
+    </>
   );
 };
 

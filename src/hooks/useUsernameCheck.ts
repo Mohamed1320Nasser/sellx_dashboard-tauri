@@ -31,10 +31,8 @@ export const useUsernameCheck = (username: string, debounceMs: number = 500): Us
           `/user/check-username`,
           { params: { username: username.trim() } }
         );
-        console.log('Username check full response:', response);
         // The response structure is { msg, status, data: { available: boolean }, error }
         const available = response.data?.available;
-        console.log('Username check result:', { username: username.trim(), available });
         setIsAvailable(available);
       } catch (err) {
         console.error('Username check error:', err);

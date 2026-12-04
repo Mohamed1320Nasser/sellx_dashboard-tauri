@@ -1,4 +1,6 @@
 import React, { useState, useMemo, useCallback } from 'react';
+import { useWarehouses } from '../hooks/api/useWarehouses';
+import { PageHeader } from '../components/ui';
 import {
   Plus,
   Eye,
@@ -9,11 +11,10 @@ import {
   AlertTriangle,
   BarChart3,
   PieChart,
-  RotateCcw,
+
   Package,
 } from 'lucide-react';
-import { Layout } from '../components/layout';
-import { DataTable } from '../components/ui';
+import { DataTable, Modal } from '../components/ui';
 import type { Column, TableFilter } from '../components/ui/DataTable';
 import { DateRange } from '../components/filters';
 import { useSessionAuthStore } from '../stores/sessionAuthStore';
@@ -23,7 +24,8 @@ import { formatTableDate } from '../utils/dateUtils';
 import StockMovementForm from '../components/forms/StockMovementForm';
 import StockMovementDetailsModal from '../components/forms/StockMovementDetailsModal';
 import StockMovementAnalytics from '../components/stockMovements/StockMovementAnalytics';
-import { HeaderAction, HeaderDivider } from '../components/common/HeaderAction';
+import { HeaderAction, HeaderDivider } from '../components/ui/HeaderAction';
+import { movementType } from '../constants/stockMovementTypes';
 
 const StockMovements: React.FC = () => {
   const { company } = useSessionAuthStore();
@@ -58,44 +60,6 @@ const StockMovements: React.FC = () => {
   const totalCount = (movementsData as any)?.data?.totalCount || movementsData?.totalCount || 0;
 
 
-  // Check if company is available
-  if (!companyId) {
-    return (
-      <Layout>
-        <div className="min-h-screen flex items-center justify-center">
-          <div className="text-center">
-            <AlertTriangle className="mx-auto h-12 w-12 text-red-400 mb-4" />
-            <h2 className="text-2xl font-bold text-gray-900 mb-4">خطأ في المصادقة</h2>
-            <p className="text-gray-600">يرجى التأكد من تسجيل الدخول والانضمام لشركة</p>
-            <p className="text-sm text-gray-500 mt-2">Company ID: {companyId}</p>
-          </div>
-        </div>
-      </Layout>
-    );
-  }
-
-  // Show error message if there's an API error
-  if (error) {
-    return (
-      <Layout>
-        <div className="min-h-screen flex items-center justify-center">
-          <div className="text-center">
-            <AlertTriangle className="mx-auto h-12 w-12 text-red-400 mb-4" />
-            <h2 className="text-2xl font-bold text-gray-900 mb-4">خطأ في تحميل البيانات</h2>
-            <p className="text-gray-600">لا يمكن تحميل بيانات حركات المخزون</p>
-            <p className="text-sm text-gray-500 mt-2">Error: {error?.message || 'Unknown error'}</p>
-            <button 
-              onClick={() => refetch()}
-              className="mt-4 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
-            >
-              إعادة المحاولة
-            </button>
-          </div>
-        </div>
-      </Layout>
-    );
-  }
-
   const handleCreate = async (data: any) => {
     try {
       await createMovementMutation.mutateAsync(data);
@@ -121,6 +85,7 @@ const StockMovements: React.FC = () => {
   }, []);
 
 
+  const { multi } = useWarehouses();
   // Filter options
   const typeOptions = useMemo(() => [
     { value: '', label: 'جميع الأنواع' },
@@ -129,7 +94,8 @@ const StockMovements: React.FC = () => {
     { value: StockMovementType.ADJUSTMENT, label: 'تعديل' },
     { value: StockMovementType.RETURN, label: 'إرجاع' },
     { value: StockMovementType.STOCKTAKE, label: 'جرد' },
-  ], []);
+    ...(multi ? [{ value: StockMovementType.TRANSFER, label: 'تحويل' }] : []),
+  ], [multi]);
 
   // Table filters configuration
   const tableFilters: TableFilter[] = useMemo(() => [
@@ -142,6 +108,44 @@ const StockMovements: React.FC = () => {
       onChange: (value) => handleTypeFilter(value as string),
     },
   ], [typeOptions, typeFilter, handleTypeFilter]);
+
+  // Check if company is available
+  if (!companyId) {
+    return (
+      <>
+        <div className="min-h-screen flex items-center justify-center">
+          <div className="text-center">
+            <AlertTriangle className="mx-auto h-12 w-12 text-red-400 mb-4" />
+            <h2 className="text-2xl font-bold text-gray-900 mb-4">خطأ في المصادقة</h2>
+            <p className="text-gray-600">يرجى التأكد من تسجيل الدخول والانضمام لشركة</p>
+            <p className="text-sm text-gray-500 mt-2">Company ID: {companyId}</p>
+          </div>
+        </div>
+      </>
+    );
+  }
+
+  // Show error message if there's an API error
+  if (error) {
+    return (
+      <>
+        <div className="min-h-screen flex items-center justify-center">
+          <div className="text-center">
+            <AlertTriangle className="mx-auto h-12 w-12 text-red-400 mb-4" />
+            <h2 className="text-2xl font-bold text-gray-900 mb-4">خطأ في تحميل البيانات</h2>
+            <p className="text-gray-600">لا يمكن تحميل بيانات حركات المخزون</p>
+            <p className="text-sm text-gray-500 mt-2">Error: {error?.message || 'Unknown error'}</p>
+            <button 
+              onClick={() => refetch()}
+              className="mt-4 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700"
+            >
+              إعادة المحاولة
+            </button>
+          </div>
+        </div>
+      </>
+    );
+  }
 
   // Table columns
   const columns: Column<any>[] = [
@@ -164,38 +168,11 @@ const StockMovements: React.FC = () => {
       key: 'type',
       label: 'نوع الحركة',
       render: (movement: any) => {
-        const typeConfig = {
-          [StockMovementType.PURCHASE]: {
-            label: 'شراء',
-            color: 'bg-green-100 text-green-800 border-green-200',
-            icon: TrendingUp
-          },
-          [StockMovementType.SALE]: {
-            label: 'بيع',
-            color: 'bg-red-100 text-red-800 border-red-200',
-            icon: TrendingDown
-          },
-          [StockMovementType.ADJUSTMENT]: {
-            label: 'تعديل',
-            color: 'bg-blue-100 text-blue-800 border-blue-200',
-            icon: Minus
-          },
-          [StockMovementType.RETURN]: {
-            label: 'إرجاع',
-            color: 'bg-orange-100 text-orange-800 border-orange-200',
-            icon: RotateCcw
-          },
-          [StockMovementType.STOCKTAKE]: {
-            label: 'جرد',
-            color: 'bg-indigo-100 text-indigo-800 border-indigo-200',
-            icon: Package
-          },
-        };
-        const config = typeConfig[movement.type as StockMovementType];
+        const config = movementType(movement.type);
         const Icon = config.icon;
         return (
-          <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-medium border ${config.color}`}>
-            <Icon className="w-3 h-3 ml-1" />
+          <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-medium border ${config.chip}`}>
+            <Icon className="w-3 h-3 me-1" />
             {config.label}
           </span>
         );
@@ -232,6 +209,7 @@ const StockMovements: React.FC = () => {
     },
     {
       key: 'previousStock',
+      mobile: "hide",
       label: 'المخزون السابق',
       render: (movement: any) => (
         <span className="text-gray-600">{movement.previousStock}</span>
@@ -246,6 +224,7 @@ const StockMovements: React.FC = () => {
     },
     {
       key: 'user',
+      mobile: "hide",
       label: 'المستخدم',
       render: (movement: any) => (
         <span className="text-sm text-gray-600">{movement.user?.fullname}</span>
@@ -263,21 +242,17 @@ const StockMovements: React.FC = () => {
   ];
 
   return (
-    <Layout>
+    <>
       <div className="space-y-6">
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-3xl font-bold text-gray-900">حركات المخزون</h1>
-            <p className="mt-2 text-gray-600">إدارة وتتبع حركات المخزون والمنتجات</p>
-          </div>
+        <PageHeader title="حركة المخزون" subtitle="إدارة وتتبع حركات المخزون والمنتجات">
           <div className="mt-4 flex flex-wrap items-center gap-2 sm:mt-0">
             <HeaderAction icon={showAnalytics ? BarChart3 : PieChart} label={showAnalytics ? 'إخفاء التحليلات' : 'عرض التحليلات'} onClick={() => setShowAnalytics(!showAnalytics)} />
             <HeaderAction icon={RefreshCw} label="تحديث" onClick={() => refetch()} iconOnly />
             <HeaderDivider />
             <HeaderAction icon={Plus} label="تعديل مخزون" onClick={() => setShowCreateModal(true)} tone="primary" />
           </div>
-        </div>
+        </PageHeader>
 
         {/* Analytics Section */}
         {showAnalytics && (
@@ -351,32 +326,14 @@ const StockMovements: React.FC = () => {
       </div>
 
       {/* Modals */}
-      {showCreateModal && (
-        <div className="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
-          <div className="relative top-20 mx-auto p-5 border w-11/12 md:w-3/4 lg:w-1/2 shadow-lg rounded-md bg-white">
-            <div className="mt-3">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-medium text-gray-900">تعديل مخزون منتج</h3>
-                <button
-                  onClick={() => setShowCreateModal(false)}
-                  className="text-gray-400 hover:text-gray-600"
-                >
-                  <span className="sr-only">إغلاق</span>
-                  <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                  </svg>
-                </button>
-              </div>
-              <StockMovementForm
-                companyId={companyId}
-                onSubmit={handleCreate}
-                loading={createMovementMutation.isPending}
-                onCancel={() => setShowCreateModal(false)}
-              />
-            </div>
-          </div>
-        </div>
-      )}
+      <Modal isOpen={showCreateModal} onClose={() => setShowCreateModal(false)} title="تعديل مخزون منتج" size="lg">
+        <StockMovementForm
+          companyId={companyId}
+          onSubmit={handleCreate}
+          loading={createMovementMutation.isPending}
+          onCancel={() => setShowCreateModal(false)}
+        />
+      </Modal>
 
       {showDetailsModal && selectedMovement && (
         <StockMovementDetailsModal
@@ -388,7 +345,7 @@ const StockMovements: React.FC = () => {
           stockMovement={selectedMovement}
         />
       )}
-    </Layout>
+    </>
   );
 };
 

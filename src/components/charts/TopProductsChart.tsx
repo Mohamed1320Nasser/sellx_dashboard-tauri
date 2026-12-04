@@ -12,13 +12,13 @@ export interface TopProduct {
 const COLORS = ['#059669', '#10b981', '#34d399', '#6ee7b7', '#a7f3d0'];
 
 /** The period's best sellers by sales value (real figures): name, bar, value; reads right-to-left */
-const TopProductsChart: React.FC<{ data: TopProduct[]; isLoading?: boolean }> = ({ data, isLoading }) => {
+const TopProductsChart: React.FC<{ data: TopProduct[]; isLoading?: boolean; periodLabel?: string }> = ({ data, isLoading, periodLabel = 'آخر 30 يوم' }) => {
   const max = Math.max(...data.map(p => p.revenue), 0);
   return (
     <Card padding="lg" shadow="xl">
       <div className="mb-5">
         <h3 className="text-lg font-semibold text-gray-900">الأكثر مبيعاً</h3>
-        <p className="text-sm text-gray-500">حسب قيمة المبيعات · آخر 30 يوم</p>
+        <p className="text-sm text-gray-500">حسب قيمة المبيعات · {periodLabel}</p>
       </div>
       {isLoading ? (
         <div className="h-[220px] animate-pulse rounded-xl bg-gray-100" />

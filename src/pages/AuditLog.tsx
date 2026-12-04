@@ -1,9 +1,9 @@
 import React, { useCallback, useMemo, useState } from "react";
+import { PageHeader } from '../components/ui';
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import { Eye, FileSpreadsheet, FileText, Lock, Monitor, Globe, ShieldCheck, ExternalLink } from "lucide-react";
 import toast from "react-hot-toast";
-import { Layout } from "../components/layout";
 import { Badge, Button, DataTable, Modal } from "../components/ui";
 import type { Column, TableFilter } from "../components/ui/DataTable";
 import type { DateRange } from "../components/filters";
@@ -24,7 +24,7 @@ import { formatCurrency } from "../utils";
 import { SALE_METHOD_LABELS } from "../utils/paymentMethods";
 import { formatDateTime } from "../utils/dateUtils";
 import { exportReportToExcel, exportReportToPdf, type ReportColumn } from "../utils/reportExport";
-import { HeaderAction } from '../components/common/HeaderAction';
+import { HeaderAction } from '../components/ui/HeaderAction';
 
 const isChange = (v: unknown): v is { before: unknown; after: unknown } =>
   !!v && typeof v === "object" && !Array.isArray(v) && "before" in (v as object) && "after" in (v as object);
@@ -219,14 +219,14 @@ const AuditLog: React.FC = () => {
 
   if (role && role !== "ADMIN") {
     return (
-      <Layout>
+      <>
         <div className="mx-auto mt-16 max-w-md rounded-xl border border-gray-200 bg-white p-8 text-center">
           <Lock className="mx-auto mb-3 h-10 w-10 text-gray-400" />
           <h1 className="mb-1 text-lg font-bold text-gray-900">سجل العمليات لمالك المحل فقط</h1>
           <p className="text-sm text-gray-600">هذه الصفحة تعرض ما قام به كل مستخدم، لذلك لا تظهر إلا للمالك.</p>
           <Button className="mt-5" variant="outline" onClick={() => navigate(-1)}>رجوع</Button>
         </div>
-      </Layout>
+      </>
     );
   }
 
@@ -237,21 +237,14 @@ const AuditLog: React.FC = () => {
   const selectedLink = selected ? entityLink(selected.entityType, selected.entityId, selected.details) : null;
 
   return (
-    <Layout>
+    <>
       <div className="space-y-6">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">سجل العمليات</h1>
-            <p className="mt-1 flex items-center gap-1.5 text-sm text-gray-600">
-              <ShieldCheck className="h-4 w-4 text-primary-600" />
-              من فعل ماذا ومتى. لا يمكن تعديل السجل أو حذفه، ويُحفظ لمدة سنتين.
-            </p>
-          </div>
+        <PageHeader title="سجل العمليات" subtitle={<><ShieldCheck className="h-4 w-4 text-primary-600" /> من فعل ماذا ومتى. لا يمكن تعديل السجل أو حذفه، ويُحفظ لمدة سنتين.</>}>
           <div className="flex flex-wrap items-center gap-2">
             <HeaderAction icon={FileSpreadsheet} label="Excel" onClick={() => exportAs("excel")} busy={exporting} />
             <HeaderAction icon={FileText} label="PDF" onClick={() => exportAs("pdf")} disabled={exporting} />
           </div>
-        </div>
+        </PageHeader>
 
         {error ? (
           <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
@@ -353,7 +346,7 @@ const AuditLog: React.FC = () => {
           </div>
         )}
       </Modal>
-    </Layout>
+    </>
   );
 };
 

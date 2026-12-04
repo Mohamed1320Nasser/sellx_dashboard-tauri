@@ -1,8 +1,8 @@
 import React, { useState } from "react";
+import { PageHeader } from '../components/ui';
 import { Plus, Edit, Trash2, Truck, Phone, Mail, Calendar, ShoppingCart, Building, FileText } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { Layout } from "../components/layout";
-import { Button, Card, Modal, Input, ConfirmDialog, DataTable, Badge } from "../components/ui";
+import { Button, Modal, Input, ConfirmDialog, DataTable, Badge } from "../components/ui";
 import type { Column } from "../components/ui/DataTable";
 import { PermissionGuard } from "../components/common/PermissionGuard";
 import { useSessionAuthStore } from "../stores/sessionAuthStore";
@@ -17,6 +17,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import type { Supplier } from "../types";
 import { formatTableDate } from "../utils/dateUtils";
+import { Tile } from "../components/ui/DataParts";
 
 const supplierSchema = z.object({
   name: z.string().trim().min(1, "اسم المورد مطلوب"),
@@ -158,6 +159,7 @@ const Suppliers: React.FC = () => {
     },
     {
       key: "email",
+      mobile: "hide",
       label: "البريد الإلكتروني",
       render: (supplier: Supplier) => (
         <div className="flex items-center gap-2 text-gray-600">
@@ -188,6 +190,7 @@ const Suppliers: React.FC = () => {
     },
     {
       key: "createdAt",
+      mobile: "hide",
       label: "تاريخ الإضافة",
       render: (supplier: Supplier) => (
         <div className="flex items-center gap-2 text-gray-600">
@@ -244,41 +247,25 @@ const Suppliers: React.FC = () => {
   };
 
   return (
-    <Layout>
+    <>
       <div className="w-full space-y-6">
         {/* Header */}
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">إدارة الموردين</h1>
-            <p className="text-gray-600 mt-1">
-              إدارة الموردين وبيانات الاتصال بهم
-            </p>
-          </div>
+        <PageHeader title="إدارة الموردين" subtitle="إدارة الموردين وبيانات الاتصال بهم">
           <PermissionGuard permission="canCreateSuppliers">
             <Button onClick={() => setShowCreateModal(true)}>
               <Plus className="w-4 h-4 ml-2" />
               إضافة مورد جديد
             </Button>
           </PermissionGuard>
-        </div>
+        </PageHeader>
 
-        {/* Summary Card */}
-        <Card padding="md">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 bg-gradient-to-br from-warning-500 to-warning-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-warning-500/30">
-              <Building className="w-6 h-6 text-white" />
-            </div>
-            <div>
-              <p className="text-sm text-gray-600">إجمالي الموردين</p>
-              <p className="text-2xl font-bold text-gray-900">
-                {(suppliersData as any)?.data?.totalCount || 0}
-              </p>
-            </div>
-          </div>
-        </Card>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Tile index={0} icon={Building} label="إجمالي الموردين" value={(suppliersData as any)?.data?.totalCount || 0} />
+        </div>
 
         {/* Suppliers Table with integrated search */}
         <DataTable<Supplier>
+            rowHref={(r) => `/suppliers/${r.id}/statement`}
           title="جميع الموردين"
           columns={columns}
           data={suppliersData?.data?.list || []}
@@ -296,7 +283,7 @@ const Suppliers: React.FC = () => {
               icon: Edit,
               label: "تعديل المورد",
               onClick: (supplier) => setEditingSupplier(supplier),
-              variant: "warning",
+              variant: "primary",
             },
             {
               icon: Trash2,
@@ -360,7 +347,7 @@ const Suppliers: React.FC = () => {
           isLoading={deleteMutation.isPending}
         />
       </div>
-    </Layout>
+    </>
   );
 };
 

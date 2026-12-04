@@ -321,11 +321,9 @@ async function sendToPrinter(printerName: string, html: string): Promise<void> {
   const prev = printerLocks.get(printerName) ?? Promise.resolve();
   const job = prev
     .then(() => {
-      console.log('🔧 INVOKING Tauri print_receipt command...');
       return invoke<string>('print_receipt', { printerName, html });
     })
     .then((result) => {
-      console.log('✅ TAURI RESPONSE:', result);
     })
     .catch((error) => {
       console.error('❌ TAURI ERROR:', error);
@@ -334,7 +332,6 @@ async function sendToPrinter(printerName: string, html: string): Promise<void> {
 
   printerLocks.set(printerName, job.catch(() => {}));
   await job;
-  console.log('✅ SEND TO PRINTER COMPLETE');
 }
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -437,7 +434,6 @@ export async function printBarcode(label: BarcodeLabel, quantity: number = 1): P
   // ── GET BARCODE PRINTER (dedicated barcode printer) ──
   const printer = getPrinterForType('barcode');
 
-  console.log('🖨️ BARCODE PRINTER:', printer);
 
   if (!printer) {
     throw new Error(getMissingPrinterError('barcode'));
@@ -504,12 +500,9 @@ export async function printBarcode(label: BarcodeLabel, quantity: number = 1): P
   await ensurePrinterMode('label');
 
   // Print quantity copies (using barcode printer)
-  console.log(`🖨️ SENDING ${quantity} BARCODE LABEL(S) TO PRINTER:`, printer);
   for (let i = 0; i < quantity; i++) {
-    console.log(`   Printing label ${i + 1}/${quantity}...`);
     await sendToPrinter(printer, html);
   }
-  console.log('✅ BARCODE PRINTING COMPLETE');
 }
 
 // ═══════════════════════════════════════════════════════════════════════

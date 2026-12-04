@@ -221,10 +221,10 @@ const DateRangeFilter: React.FC<DateRangeFilterProps> = ({
           flex items-center justify-between
           bg-white border border-gray-300 rounded-lg
           text-gray-700 placeholder-gray-400
-          focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500
+          focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500
           hover:border-gray-400 transition-all duration-200
           disabled:bg-gray-50 disabled:text-gray-400 disabled:cursor-not-allowed
-          ${isOpen ? 'ring-2 ring-blue-500 border-blue-500 shadow-sm' : 'shadow-sm'}
+          ${isOpen ? 'ring-2 ring-primary-500 border-primary-500 shadow-sm' : 'shadow-sm'}
         `}
       >
         <div className="flex items-center space-x-2 space-x-reverse min-w-0 flex-1">
@@ -242,10 +242,10 @@ const DateRangeFilter: React.FC<DateRangeFilterProps> = ({
       {isOpen && (
         <div className="absolute top-full left-0 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg z-50 overflow-hidden w-[400px] max-w-[calc(100vw-4rem)] sm:max-w-[calc(100vw-6rem)] lg:max-w-[calc(100vw-8rem)]">
           {/* Header */}
-          <div className="px-4 py-3 bg-blue-50 border-b border-gray-100">
+          <div className="px-4 py-3 bg-primary-50 border-b border-gray-100">
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-2 space-x-reverse">
-                <Calendar className="w-4 h-4 text-blue-600" />
+                <Calendar className="w-4 h-4 text-primary-600" />
                 <h3 className="text-sm font-medium text-gray-900">اختر الفترة الزمنية</h3>
               </div>
               <button
@@ -271,7 +271,7 @@ const DateRangeFilter: React.FC<DateRangeFilterProps> = ({
                         flex items-center space-x-2 space-x-reverse p-3 rounded-lg text-sm font-medium
                         transition-all duration-150
                         ${activePreset === preset.label 
-                          ? 'bg-blue-100 text-blue-700 border border-blue-200' 
+                          ? 'bg-primary-100 text-primary-700 border border-primary-200' 
                           : 'bg-gray-50 text-gray-700 hover:bg-gray-100 border border-gray-200'
                         }
                       `}
@@ -300,7 +300,7 @@ const DateRangeFilter: React.FC<DateRangeFilterProps> = ({
                       setTempDateRange(prev => ({ ...prev, startDate: e.target.value }))
                     }
                     className="block w-full px-3 py-2 text-sm border border-gray-300 rounded-lg 
-                             focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                             focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
                     max={tempDateRange.endDate || undefined}
                   />
                 </div>
@@ -316,7 +316,7 @@ const DateRangeFilter: React.FC<DateRangeFilterProps> = ({
                       setTempDateRange(prev => ({ ...prev, endDate: e.target.value }))
                     }
                     className="block w-full px-3 py-2 text-sm border border-gray-300 rounded-lg 
-                             focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                             focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
                     min={tempDateRange.startDate || undefined}
                   />
                 </div>
@@ -349,7 +349,7 @@ const DateRangeFilter: React.FC<DateRangeFilterProps> = ({
               
               <button
                 onClick={handleApply}
-                className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium 
+                className="px-3 py-1.5 bg-primary-600 hover:bg-primary-700 text-white text-xs font-medium 
                          rounded transition-colors"
               >
                 تطبيق

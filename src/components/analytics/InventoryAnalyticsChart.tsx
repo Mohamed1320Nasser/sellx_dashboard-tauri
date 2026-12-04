@@ -1,30 +1,9 @@
 import React, { useState } from "react";
-import {
-  Chart as ChartJS,
-  CategoryScale,
-  LinearScale,
-  BarElement,
-  Title,
-  Tooltip,
-  Legend,
-  ArcElement,
-} from "chart.js";
-import { Bar, Doughnut } from "react-chartjs-2";
+import ChartView from "./ChartView";
 import { Package, AlertTriangle, BarChart3, PieChart as PieChartIcon } from "lucide-react";
 import { formatNumber, formatCurrency } from "../../utils/currencyUtils";
 import { InventoryMetric } from "../../types/business";
 import { CountUpNumber } from "../ui";
-
-// Register Chart.js components
-ChartJS.register(
-  CategoryScale,
-  LinearScale,
-  BarElement,
-  Title,
-  Tooltip,
-  Legend,
-  ArcElement
-);
 
 interface InventoryAnalyticsChartProps {
   data: Array<{
@@ -205,151 +184,7 @@ const InventoryAnalyticsChart: React.FC<InventoryAnalyticsChartProps> = ({
     ],
   };
 
-  const options = {
-    responsive: true,
-    maintainAspectRatio: false,
-    plugins: {
-      legend: {
-        position: 'top' as const,
-        labels: {
-          usePointStyle: true,
-          padding: 20,
-          font: {
-            size: 14,
-            family: 'Inter, system-ui, sans-serif',
-          },
-        },
-      },
-      tooltip: {
-        backgroundColor: 'rgba(255, 255, 255, 0.95)',
-        titleColor: '#1f2937',
-        bodyColor: '#374151',
-        borderColor: '#e5e7eb',
-        borderWidth: 1,
-        cornerRadius: 12,
-        displayColors: true,
-        titleFont: {
-          size: 14,
-          weight: 'bold' as const,
-        },
-        bodyFont: {
-          size: 13,
-        },
-        padding: 12,
-        callbacks: {
-          title: (context: any) => {
-            const product = data[context[0].dataIndex];
-            return product.product.name;
-          },
-          label: (context: any) => {
-            const product = data[context.dataIndex];
-            const statusText = product.metrics.stockStatus === "LOW" ? "منخفض" : 
-                             product.metrics.stockStatus === "MEDIUM" ? "متوسط" : "جيد";
-            return [
-              `SKU: ${product.product.sku}`,
-              `${getMetricLabel(metric)}: ${formatTooltipValue(context.parsed.y)}`,
-              `الفئة: ${product.product.category.name}`,
-              `حالة المخزون: ${statusText}`,
-              `الكمية الحالية: ${product.product.stockQuantity}`,
-            ];
-          },
-        },
-      },
-    },
-    scales: chartType !== 'doughnut' ? {
-      x: {
-        grid: {
-          display: true,
-          color: 'rgba(226, 232, 240, 0.6)',
-          drawBorder: false,
-        },
-        ticks: {
-          color: '#64748b',
-          font: {
-            size: 11,
-            family: 'Inter, system-ui, sans-serif',
-          },
-          maxRotation: 45,
-          minRotation: 0,
-        },
-        border: {
-          color: '#cbd5e1',
-        },
-      },
-      y: {
-        grid: {
-          display: true,
-          color: 'rgba(226, 232, 240, 0.6)',
-          drawBorder: false,
-        },
-        ticks: {
-          color: '#64748b',
-          font: {
-            size: 12,
-            family: 'Inter, system-ui, sans-serif',
-          },
-          callback: function(value: any) {
-            return formatYAxisValue(value);
-          },
-        },
-        border: {
-          color: '#cbd5e1',
-        },
-      },
-    } : undefined,
-  };
 
-  const doughnutOptions = {
-    responsive: true,
-    maintainAspectRatio: false,
-    plugins: {
-      legend: {
-        position: 'bottom' as const,
-        labels: {
-          usePointStyle: true,
-          padding: 15,
-          font: {
-            size: 11,
-            family: 'Inter, system-ui, sans-serif',
-          },
-        },
-      },
-      tooltip: {
-        backgroundColor: 'rgba(255, 255, 255, 0.95)',
-        titleColor: '#1f2937',
-        bodyColor: '#374151',
-        borderColor: '#e5e7eb',
-        borderWidth: 1,
-        cornerRadius: 12,
-        displayColors: true,
-        titleFont: {
-          size: 14,
-          weight: 'bold' as const,
-        },
-        bodyFont: {
-          size: 13,
-        },
-        padding: 12,
-        callbacks: {
-          title: (context: any) => {
-            const product = data[context[0].dataIndex];
-            return product.product.name;
-          },
-          label: (context: any) => {
-            const product = data[context.dataIndex];
-            const total = context.dataset.data.reduce((a: number, b: number) => a + b, 0);
-            const percentage = ((context.parsed / total) * 100).toFixed(1);
-            const statusText = product.metrics.stockStatus === "LOW" ? "منخفض" : 
-                             product.metrics.stockStatus === "MEDIUM" ? "متوسط" : "جيد";
-            return [
-              `${getMetricLabel(metric)}: ${formatTooltipValue(context.parsed)} (${percentage}%)`,
-              `حالة المخزون: ${statusText}`,
-            ];
-          },
-        },
-      },
-    },
-  };
 
   return (
     <div className="bg-white rounded-lg shadow p-6">
@@ -449,10 +284,10 @@ const InventoryAnalyticsChart: React.FC<InventoryAnalyticsChartProps> = ({
 
       <div className="h-64 sm:h-80 lg:h-96 bg-gradient-to-br from-orange-50 to-amber-50 rounded-lg p-3 sm:p-4">
         {chartType === 'bar' && (
-          <Bar data={chartData} options={options} />
+          <ChartView type="bar" data={chartData} format={formatTooltipValue} axisFormat={formatYAxisValue} />
         )}
         {chartType === 'doughnut' && (
-          <Doughnut data={doughnutData} options={doughnutOptions} />
+          <ChartView type="doughnut" data={doughnutData} format={formatTooltipValue} />
         )}
       </div>
     </div>

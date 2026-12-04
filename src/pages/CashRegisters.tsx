@@ -1,7 +1,10 @@
 import React, { useState } from "react";
+import { PageHeader } from '../components/ui';
+import ConfirmDialog from '../components/ui/ConfirmDialog';
+import { useWarehouses } from "../hooks/api/useWarehouses";
+import WarehousePicker from "../components/common/WarehousePicker";
 import { Plus, Edit, Trash2, DollarSign, Clock, User, CheckCircle, XCircle, Hash, MapPin, Calendar } from "lucide-react";
-import { Layout } from "../components/layout";
-import { Button, Card, Input, Modal, DataTable, Badge } from "../components/ui";
+import { Button, Input, Modal, DataTable, Badge } from "../components/ui";
 import type { Column } from "../components/ui/DataTable";
 import { useSessionAuthStore } from "../stores/sessionAuthStore";
 import {
@@ -12,6 +15,7 @@ import {
 } from "../hooks/api/useCashRegisters";
 import { formatTableDate } from "../utils/dateUtils";
 import type { CashRegister } from "../services/cashRegisterService";
+import { Tile } from "../components/ui/DataParts";
 
 const CashRegisters: React.FC = () => {
   const { company, user } = useSessionAuthStore();
@@ -25,6 +29,7 @@ const CashRegisters: React.FC = () => {
     location: "",
     description: "",
     serialNumber: "",
+    warehouseId: "",
   });
 
   // API hooks
@@ -35,6 +40,7 @@ const CashRegisters: React.FC = () => {
 
   // Check if user has manager role
   const isManager = user?.role === "MANAGER" || user?.role === "ADMIN";
+  const { multi: multiWarehouse, main } = useWarehouses();
 
   // Table columns
   const columns: Column<CashRegister>[] = [
@@ -52,6 +58,7 @@ const CashRegisters: React.FC = () => {
     },
     {
       key: "location",
+      mobile: "hide",
       label: "الموقع",
       render: (register: CashRegister) => (
         <div className="flex items-center gap-2 text-gray-600">
@@ -60,8 +67,18 @@ const CashRegisters: React.FC = () => {
         </div>
       ),
     },
+    ...(multiWarehouse
+      ? [
+          {
+            key: "warehouse",
+            label: "يبيع من",
+            render: (register: CashRegister) => <span className="text-gray-700">{register.warehouse?.name || main?.name || "المخزن الرئيسي"}</span>,
+          },
+        ]
+      : []),
     {
       key: "serialNumber",
+      mobile: "hide",
       label: "الرقم التسلسلي",
       render: (register: CashRegister) => (
         <div className="flex items-center gap-2 text-gray-600">
@@ -107,6 +124,7 @@ const CashRegisters: React.FC = () => {
     },
     {
       key: "createdAt",
+      mobile: "hide",
       label: "تاريخ الإنشاء",
       render: (register: CashRegister) => (
         <div className="flex items-center gap-2 text-gray-600">
@@ -129,6 +147,7 @@ const CashRegisters: React.FC = () => {
       location: formData.location || undefined,
       description: formData.description || undefined,
       serialNumber: formData.serialNumber || undefined,
+      ...(multiWarehouse && { warehouseId: formData.warehouseId }),
     });
 
     setShowCreateModal(false);
@@ -142,6 +161,7 @@ const CashRegisters: React.FC = () => {
       location: register.location || "",
       description: register.description || "",
       serialNumber: register.serialNumber || "",
+      warehouseId: register.warehouse?.id || main?.id || "",
     });
     setShowEditModal(true);
   };
@@ -159,6 +179,7 @@ const CashRegisters: React.FC = () => {
         location: formData.location || undefined,
         description: formData.description || undefined,
         serialNumber: formData.serialNumber || undefined,
+        ...(multiWarehouse && { warehouseId: formData.warehouseId }),
       },
     });
 
@@ -167,16 +188,15 @@ const CashRegisters: React.FC = () => {
     resetForm();
   };
 
-  const handleDelete = async (register: CashRegister) => {
-    if (
-      window.confirm(
-        `هل أنت متأكد من حذف صندوق النقد "${register.name}"؟`
-      )
-    ) {
-      await deleteMutation.mutateAsync({
-        id: register.id,
-        companyId: company?.companyId || 0,
-      });
+  const [toDelete, setToDelete] = useState<CashRegister | null>(null);
+  const handleDelete = (register: CashRegister) => setToDelete(register);
+  const confirmDelete = async () => {
+    if (!toDelete) return;
+    try {
+      await deleteMutation.mutateAsync({ id: toDelete.id, companyId: company?.companyId || 0 });
+      setToDelete(null);
+    } catch {
+      // the mutation shows the error
     }
   };
 
@@ -186,6 +206,7 @@ const CashRegisters: React.FC = () => {
       location: "",
       description: "",
       serialNumber: "",
+      warehouseId: "",
     });
   };
 
@@ -199,69 +220,22 @@ const CashRegisters: React.FC = () => {
     ).length || 0;
 
   return (
-    <Layout>
+    <>
       <div className="w-full space-y-6">
         {/* Header */}
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">
-              إدارة صناديق النقد
-            </h1>
-            <p className="text-gray-600 mt-1">
-              إدارة صناديق النقد والورديات
-            </p>
-          </div>
+        <PageHeader title="إدارة صناديق النقد" subtitle="إدارة صناديق النقد والورديات">
           {isManager && (
             <Button onClick={() => setShowCreateModal(true)}>
               <Plus className="w-4 h-4 ml-2" />
               صندوق نقد جديد
             </Button>
           )}
-        </div>
+        </PageHeader>
 
-        {/* Summary Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <Card padding="md">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 bg-gradient-to-br from-primary-500 to-primary-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-primary-500/30">
-                <DollarSign className="w-6 h-6 text-white" />
-              </div>
-              <div>
-                <p className="text-sm text-gray-600">إجمالي الصناديق</p>
-                <p className="text-2xl font-bold text-gray-900">
-                  {totalRegisters}
-                </p>
-              </div>
-            </div>
-          </Card>
-
-          <Card padding="md">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 bg-gradient-to-br from-green-500 to-green-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-green-500/30">
-                <CheckCircle className="w-6 h-6 text-white" />
-              </div>
-              <div>
-                <p className="text-sm text-gray-600">الصناديق النشطة</p>
-                <p className="text-2xl font-bold text-green-600">
-                  {activeRegisters}
-                </p>
-              </div>
-            </div>
-          </Card>
-
-          <Card padding="md">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-blue-500/30">
-                <Clock className="w-6 h-6 text-white" />
-              </div>
-              <div>
-                <p className="text-sm text-gray-600">الورديات المفتوحة</p>
-                <p className="text-2xl font-bold text-blue-600">
-                  {openShifts}
-                </p>
-              </div>
-            </div>
-          </Card>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+          <Tile index={0} icon={DollarSign} label="إجمالي الصناديق" value={totalRegisters} />
+          <Tile index={1} icon={CheckCircle} tone="good" label="الصناديق النشطة" value={activeRegisters} />
+          <Tile index={2} icon={Clock} label="الورديات المفتوحة" value={openShifts} />
         </div>
 
         {/* Registers Table with integrated search */}
@@ -279,7 +253,7 @@ const CashRegisters: React.FC = () => {
               icon: Edit,
               label: "تعديل الصندوق",
               onClick: (register) => handleEdit(register),
-              variant: "warning",
+              variant: "primary",
               show: () => isManager,
             },
             {
@@ -323,6 +297,13 @@ const CashRegisters: React.FC = () => {
                 }
               />
             </div>
+
+            <WarehousePicker
+              value={formData.warehouseId}
+              onChange={(warehouseId) => setFormData((f) => ({ ...f, warehouseId }))}
+              label="يبيع من مخزن"
+              helper="مبيعات الوردية على هذا الصندوق تخصم من هذا المخزن"
+            />
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -410,6 +391,13 @@ const CashRegisters: React.FC = () => {
               />
             </div>
 
+            <WarehousePicker
+              value={formData.warehouseId}
+              onChange={(warehouseId) => setFormData((f) => ({ ...f, warehouseId }))}
+              label="يبيع من مخزن"
+              helper="مبيعات الوردية على هذا الصندوق تخصم من هذا المخزن"
+            />
+
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 الموقع
@@ -473,7 +461,16 @@ const CashRegisters: React.FC = () => {
           </div>
         </Modal>
       </div>
-    </Layout>
+      <ConfirmDialog
+        isOpen={!!toDelete}
+        onClose={() => setToDelete(null)}
+        onConfirm={confirmDelete}
+        title="حذف صندوق النقد"
+        message={`هل تريد حذف صندوق النقد «${toDelete?.name ?? ''}»؟`}
+        confirmText="حذف"
+        isLoading={deleteMutation.isPending}
+      />
+    </>
   );
 };
 

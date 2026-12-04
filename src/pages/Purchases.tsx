@@ -1,8 +1,9 @@
 import React, { useState } from "react";
+import { PageHeader, StatTile } from '../components/ui';
+import { formatNumber } from '../utils';
 import { useNavigate } from "react-router-dom";
 import { Plus, ShoppingCart, Receipt, Calendar, Eye, Edit, Trash2, Truck, FileText } from "lucide-react";
-import { Layout } from "../components/layout";
-import { Button, Card, DataTable, Badge, ConfirmDialog } from "../components/ui";
+import { Button, DataTable, Badge, ConfirmDialog } from "../components/ui";
 import type { Column } from "../components/ui/DataTable";
 import { PermissionGuard } from "../components/common/PermissionGuard";
 import { useSessionAuthStore } from "../stores/sessionAuthStore";
@@ -134,68 +135,36 @@ const Purchases: React.FC = () => {
   const outstanding = Number(summary?.outstanding || 0);
 
   return (
-    <Layout>
+    <>
       <div className="w-full space-y-6">
         {/* Header */}
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">إدارة المشتريات</h1>
-            <p className="text-gray-600 mt-1">
-              إدارة عمليات الشراء من الموردين
-            </p>
-          </div>
+        <PageHeader title="إدارة المشتريات" subtitle="إدارة عمليات الشراء من الموردين">
           <PermissionGuard permission="canCreatePurchases">
             <Button onClick={() => navigate('/purchases/create')}>
               <Plus className="w-4 h-4 ml-2" />
               عملية شراء جديدة
             </Button>
           </PermissionGuard>
-        </div>
+        </PageHeader>
 
-        {/* Summary Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <Card padding="md">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 bg-gradient-to-br from-primary-500 to-primary-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-primary-500/30">
-                <ShoppingCart className="w-6 h-6 text-white" />
-              </div>
-              <div>
-                <p className="text-sm text-gray-600">إجمالي المشتريات</p>
-                <p className="text-2xl font-bold text-gray-900">{totalPurchases}</p>
-              </div>
-            </div>
-          </Card>
-
-          <Card padding="md">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 bg-gradient-to-br from-green-500 to-green-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-green-500/30">
-                <Receipt className="w-6 h-6 text-white" />
-              </div>
-              <div>
-                <p className="text-sm text-gray-600">إجمالي المبلغ</p>
-                <p className="text-2xl font-bold text-green-600">{formatCurrency(totalAmount)}</p>
-              </div>
-            </div>
-          </Card>
-
-          <Card padding="md">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 bg-gradient-to-br from-red-500 to-red-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-red-500/30">
-                <Calendar className="w-6 h-6 text-white" />
-              </div>
-              <div>
-                <p className="text-sm text-gray-600">المستحق للموردين</p>
-                <p className="text-2xl font-bold text-red-600">{formatCurrency(outstanding)}</p>
-                {summary?.unpaidCount > 0 && (
-                  <p className="text-xs text-gray-500">{summary.unpaidCount} فاتورة غير مسددة بالكامل</p>
-                )}
-              </div>
-            </div>
-          </Card>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <StatTile index={0} icon={ShoppingCart} label="إجمالي المشتريات" value={formatNumber(totalPurchases)} sub="فاتورة شراء" />
+          <StatTile index={1} icon={Receipt} label="إجمالي المبلغ" value={formatCurrency(totalAmount)} sub="قيمة كل الفواتير" />
+          <StatTile
+            index={2}
+            icon={Calendar}
+            label="المستحق للموردين"
+            value={formatCurrency(outstanding)}
+            tone={outstanding > 0 ? 'bad' : 'default'}
+            sub={summary?.unpaidCount > 0 ? `${formatNumber(summary.unpaidCount)} فاتورة غير مسددة بالكامل` : 'كل الفواتير مسددة'}
+            to="/reports/payables-aging"
+            hint="أعمار المستحقات"
+          />
         </div>
 
         {/* Purchases Table with integrated search */}
         <DataTable<Purchase>
+            rowHref={(r) => `/purchases/${r.id}`}
           title="جميع المشتريات"
           columns={columns}
           data={purchasesData?.data?.list || []}
@@ -213,7 +182,7 @@ const Purchases: React.FC = () => {
               icon: Edit,
               label: "تعديل المشتريات",
               onClick: (purchase) => navigate(`/purchases/${purchase.id}/edit`),
-              variant: "warning",
+              variant: "primary",
             },
             {
               icon: Trash2,
@@ -245,7 +214,7 @@ const Purchases: React.FC = () => {
           isLoading={deleteMutation.isPending}
         />
       </div>
-    </Layout>
+    </>
   );
 };
 

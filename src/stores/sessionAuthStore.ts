@@ -2,7 +2,10 @@ import { create } from "zustand";
 import { sessionAuthService } from "../services/sessionAuthService";
 import { usePermissionStore } from "./permissionStore";
 import { localStore, storeError } from "../offline/localStore";
-import { setOfflineSession, useOfflineStore } from "../offline/runtime";
+import { getCatalog, setOfflineSession, useOfflineStore } from "../offline/runtime";
+
+/** an offline sign-in needs an online sign-in on this PC within this many days */
+const OFFLINE_LOGIN_DAYS = 14;
 
 /** this PC can sign people in without internet (registered for offline selling) */
 const offlineDevice = () => (localStore && useOfflineStore.getState().status === "ready" ? useOfflineStore.getState().device : null);
@@ -86,6 +89,8 @@ export const useSessionAuthStore = create<SessionAuthStore>((set, get) => ({
 
       if (response.success && response.data) {
         const { token, user } = response.data;
+        // a new sign-in never inherits the previous user's cached menu and page access
+        usePermissionStore.getState().clearPermissions();
 
         // Map user role to company role for navigation
         const mappedUser = {
@@ -124,9 +129,17 @@ export const useSessionAuthStore = create<SessionAuthStore>((set, get) => ({
       } else if (response.network && offlineDevice()) {
         // No server: sign in from what this PC remembers
         try {
+          if (useOfflineStore.getState().suspended) throw new Error("تم إيقاف هذا المحل. تواصل مع الدعم لإعادة تفعيله");
           const saved = await localStore!.checkLogin(credentials.emailOrUsername, credentials.password);
           const user = saved.profile;
           if (user?.company?.id !== offlineDevice()!.companyId) throw new Error("هذا المستخدم ليس من المحل المسجل عليه هذا الجهاز");
+          // a sign-in remembered too long ago, or a person removed from the shop since, needs the internet
+          if (Date.now() - new Date(saved.savedAt).getTime() > OFFLINE_LOGIN_DAYS * 86_400_000) {
+            throw new Error(`آخر دخول لهذا المستخدم بالإنترنت على هذا الجهاز كان منذ أكثر من ${OFFLINE_LOGIN_DAYS} أيام. اتصل بالإنترنت وسجّل الدخول مرة واحدة`);
+          }
+          const staff = getCatalog()?.users;
+          if (staff && !staff.some(u => u.id === user.id)) throw new Error("هذا المستخدم لم يعد ضمن موظفي المحل");
+          usePermissionStore.getState().clearPermissions();
           sessionAuthService.startOfflineSession(user);
           setOfflineSession(true);
           set({

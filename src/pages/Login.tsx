@@ -20,7 +20,14 @@ const Login: React.FC = () => {
     const login = useSessionAuthStore((state) => state.login);
     const [isAdmin, setIsAdmin] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
-    const [rememberMe, setRememberMe] = useState(false);
+    // stay signed in on this device unless the user said otherwise last time (a shared or public PC)
+    const [rememberMe, setRememberMe] = useState(() => {
+        try {
+            return localStorage.getItem("rememberMe") !== "false";
+        } catch {
+            return true;
+        }
+    });
 
     const {
         register,
@@ -170,6 +177,8 @@ const Login: React.FC = () => {
                                 type="button"
                                 className="absolute left-3 top-9 flex items-center text-gray-400 hover:text-gray-600"
                                 onClick={() => setShowPassword(!showPassword)}
+                                aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+                                aria-pressed={showPassword}
                             >
                                 {showPassword ? (
                                     <EyeOff className="h-4 w-4" />
@@ -181,16 +190,17 @@ const Login: React.FC = () => {
 
                         {/* Remember Me Checkbox */}
                         <div className="flex items-center justify-between">
-                            <div className="flex items-center">
+                            <div className="flex items-start">
                                 <input
                                     id="rememberMe"
                                     type="checkbox"
                                     checked={rememberMe}
                                     onChange={(e) => setRememberMe(e.target.checked)}
-                                    className="h-4 w-4 text-primary-600 focus:ring-primary-500 border-gray-300 rounded cursor-pointer"
+                                    className="mt-0.5 h-4 w-4 text-primary-600 focus:ring-primary-500 border-gray-300 rounded cursor-pointer"
                                 />
                                 <label htmlFor="rememberMe" className="mr-2 block text-sm text-gray-900 cursor-pointer">
-                                    تذكرني لمدة 30 يوم
+                                    ابقَ متصلاً على هذا الجهاز
+                                    <span className="block text-xs text-gray-500">ألغِ التحديد على جهاز مشترك أو عام</span>
                                 </label>
                             </div>
                         </div>

@@ -1,6 +1,5 @@
 import React, { useMemo } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Layout } from "../components/layout";
 import QuoteForm from "../components/quotes/QuoteForm";
 import { emptyForm, fromQuote, isoDateIn, rememberTerms, toRequest, type QuoteFormState } from "../components/quotes/quoteFormModel";
 import { useCreateQuote, useQuote } from "../hooks/api/useQuotes";
@@ -41,16 +40,16 @@ const QuoteCreate: React.FC = () => {
 
   if (fromId && !initial) {
     return (
-      <Layout>
+      <>
         <div className="mx-auto max-w-md py-16 text-center text-sm text-gray-500">
           {source.isError ? "تعذر تحميل العرض المنسوخ" : "جاري تجهيز النسخة..."}
         </div>
-      </Layout>
+      </>
     );
   }
 
   return (
-    <Layout>
+    <>
       <QuoteForm
         key={fromId || "new"}
         title={source.data && fromId ? "نسخة من عرض سعر" : "عرض سعر جديد"}
@@ -71,7 +70,7 @@ const QuoteCreate: React.FC = () => {
         onSave={save}
         onCancel={() => navigate(fromId ? `/quotes/${fromId}` : "/quotes")}
       />
-    </Layout>
+    </>
   );
 };
 

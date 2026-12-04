@@ -47,7 +47,7 @@ export const userManagementService = {
     limit?: number;
     search?: string;
     role?: "CASHIER" | "MANAGER" | "ADMIN";
-  }): Promise<BackendApiResponse<PaginatedResponse<CompanyUser>>> => {
+  }): Promise<BackendApiResponse<PaginatedResponse<CompanyUser> & { seats?: { used: number; max: number } }>> => {
     // Filter out empty role parameter to avoid validation errors
     const cleanParams: any = { ...params };
     if (!cleanParams.role) {

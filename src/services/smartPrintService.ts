@@ -151,21 +151,6 @@ async function printBarcodeViaUSB(
   nameBitmap: RenderedBitmap | null,
 ): Promise<void> {
   try {
-    console.log('========================================');
-    console.log('[SmartPrint] 🖨️ TSPL Barcode Print');
-    console.log('[SmartPrint] Platform:', navigator.userAgent.includes('Windows') ? 'Windows' : 'macOS/Linux');
-    console.log('[SmartPrint] VID/PID:', vendorId.toString(16), '/', productId.toString(16));
-    console.log('[SmartPrint] Printer Name:', printerName || '(none — macOS/Linux uses VID/PID)');
-    console.log('[SmartPrint] Company:', companyName || '(none)');
-    console.log('[SmartPrint] Barcode:', data.barcode);
-    console.log('[SmartPrint] Product:', data.productName || '(none)');
-    if (companyBitmap) {
-      console.log('[SmartPrint] Company bitmap:', `${companyBitmap.widthPx}×${companyBitmap.heightPx}px`);
-    }
-    if (nameBitmap) {
-      console.log('[SmartPrint] Name bitmap:', `${nameBitmap.widthPx}×${nameBitmap.heightPx}px`);
-    }
-    console.log('========================================');
 
     const result = await invoke<string>('print_barcode_native', {
       barcodeValue: data.barcode,
@@ -184,7 +169,6 @@ async function printBarcodeViaUSB(
       companyBitmapHeightDots: companyBitmap ? companyBitmap.heightPx : null,
     });
 
-    console.log('[SmartPrint] ✅ SUCCESS:', result);
   } catch (error: any) {
     console.error('[SmartPrint] ❌ Barcode print failed:', error);
     throw new Error(`فشل طباعة الباركود: ${error}`);

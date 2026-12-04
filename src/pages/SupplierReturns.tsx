@@ -1,9 +1,9 @@
 import React, { useState } from "react";
+import { PageHeader } from '../components/ui';
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Download, Eye, Hash, PackageMinus, RotateCcw, Trash2, Wallet } from "lucide-react";
 import toast from "react-hot-toast";
-import { Layout } from "../components/layout";
 import { StatisticsCard, DataTable } from "../components/ui";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 import type { Column } from "../components/ui/DataTable";
@@ -15,7 +15,7 @@ import { supplierReturnService } from "../services/supplierReturnService";
 import { useDeleteSupplierReturn } from "../hooks/api/usePurchases";
 import { methodOf } from "../components/payments/paymentLabels";
 import { exportReportToExcel, type ReportColumn } from "../utils/reportExport";
-import { HeaderAction } from '../components/common/HeaderAction';
+import { HeaderAction } from '../components/ui/HeaderAction';
 
 type Row = any;
 
@@ -78,6 +78,7 @@ const SupplierReturns: React.FC = () => {
     },
     {
       key: "items",
+      mobile: "hide",
       label: "الأصناف",
       render: (r) => (
         <span className="text-sm text-gray-600" title={(r.items || []).map((i: any) => i.product?.name).join("، ")}>
@@ -149,16 +150,9 @@ const SupplierReturns: React.FC = () => {
   };
 
   return (
-    <Layout>
+    <>
       <div className="space-y-6">
-        <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
-          <div>
-            <h1 className="flex items-center gap-2 text-2xl font-bold text-gray-900">
-              <RotateCcw className="h-6 w-6" />
-              مرتجعات المشتريات
-            </h1>
-            <p className="mt-1 text-gray-600">البضاعة المرتجعة للموردين؛ تُسجَّل من صفحة فاتورة الشراء</p>
-          </div>
+        <PageHeader title="مرتجعات المشتريات" subtitle="البضاعة المرتجعة للموردين؛ تُسجَّل من صفحة فاتورة الشراء" icon={RotateCcw}>
           <div className="flex flex-wrap items-center gap-2">
             <DateRangeFilter
               value={range}
@@ -170,7 +164,7 @@ const SupplierReturns: React.FC = () => {
             />
             <HeaderAction icon={Download} label="Excel" onClick={handleExport} busy={exporting} />
           </div>
-        </div>
+        </PageHeader>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <StatisticsCard title="عدد المرتجعات" value={formatNumber(data?.totalCount || 0)} icon={Hash} color="#F59E0B" isLoading={isLoading} />
@@ -220,7 +214,7 @@ const SupplierReturns: React.FC = () => {
           isLoading={deleteMutation.isPending}
         />
       </div>
-    </Layout>
+    </>
   );
 };
 

@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { PageHeader } from '../components/ui';
+import { Link, useNavigate } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Award, Download, Phone, Printer, Truck } from 'lucide-react';
+import { Award, Download, Phone, Printer, ShoppingCart, Truck } from 'lucide-react';
+import { type ReorderPrefill } from './PurchasesCreate';
 import toast from 'react-hot-toast';
-import { Layout } from '../components/layout';
-import { HeaderAction } from '../components/common/HeaderAction';
+import WarehousePicker from '../components/common/WarehousePicker';
+import { HeaderAction } from '../components/ui/HeaderAction';
 import { formatCurrency, formatNumber } from '../utils';
 import { formatQty } from '../utils/quantity';
 import { exportReportToExcel } from '../utils/reportExport';
@@ -14,8 +16,8 @@ import { printA4Document } from '../services/printService';
 import { reorderA4Html } from '../components/reports/reorderA4Html';
 import { loadA4Info } from '../components/reports/a4Report';
 import { dayLabel } from '../components/reports/reportDates';
-import { CARD } from '../components/productDetails/historyRange';
-import { Empty, LoadError, Loading, Th, Tile } from '../components/productDetails/HistoryParts';
+import { CARD } from '../components/ui/historyRange';
+import { Empty, LoadError, Loading, Th, Tile } from '../components/ui/DataParts';
 
 const COVER = [14, 30, 60];
 const URGENCY: Record<ReorderItem['urgency'], { label: string; cls: string }> = {
@@ -30,11 +32,36 @@ const ReorderReport: React.FC = () => {
   const companyId = company?.companyId || company?.company?.id || 0;
   const companyName = (company as any)?.company?.name || (company as any)?.name;
   const [cover, setCover] = useState(30);
+  const [warehouseId, setWarehouseId] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
+  const navigate = useNavigate();
+
+  /** open a new purchase invoice for this supplier with the suggested quantities at the last price */
+  const buy = (g: Reorder['groups'][number]) => {
+    const state: ReorderPrefill = {
+      reorder: {
+        supplierId: g.supplier ? String(g.supplier.id) : '',
+        // ordered for one warehouse: the goods go into it
+        warehouseId: warehouseId || undefined,
+        items: g.items.map(it => ({
+          id: it.id,
+          name: it.name,
+          sku: it.sku,
+          unit: it.unit,
+          allowDecimalQty: it.allowDecimalQty,
+          quantity: it.suggested,
+          unitPrice: it.lastCost ?? it.cost,
+          cost: it.cost,
+          price: it.price,
+        })),
+      },
+    };
+    navigate('/purchases/create', { state });
+  };
 
   const { data, isLoading, error, isFetching } = useQuery<Reorder>({
-    queryKey: ['report', 'reorder', companyId, cover],
-    queryFn: () => reportService.reorder(companyId, cover),
+    queryKey: ['report', 'reorder', companyId, cover, warehouseId],
+    queryFn: () => reportService.reorder(companyId, cover, warehouseId),
     enabled: !!companyId,
     placeholderData: keepPreviousData,
   });
@@ -92,14 +119,11 @@ const ReorderReport: React.FC = () => {
   };
 
   return (
-    <Layout>
+    <>
       <div className="w-full space-y-5">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">تقرير إعادة الطلب</h1>
-            <p className="mt-1 text-sm text-gray-600">الأصناف التي نفدت أو تحت حد التنبيه أو لن تكفي المدة المختارة، بالكمية المقترحة ومن أي مورد.</p>
-          </div>
+        <PageHeader title="تقرير إعادة الطلب" subtitle="الأصناف التي نفدت أو تحت حد التنبيه أو لن تكفي المدة المختارة، بالكمية المقترحة ومن أي مورد.">
           <div className="flex flex-wrap items-center gap-2">
+            <WarehousePicker compact allowAll value={warehouseId} onChange={setWarehouseId} />
             <span className="text-sm text-gray-500">اطلب ما يكفي</span>
             <div role="radiogroup" aria-label="اطلب ما يكفي" className="flex h-9 overflow-hidden rounded-lg border border-gray-200 bg-white text-sm font-medium">
               {COVER.map((d, i) => (
@@ -118,7 +142,7 @@ const ReorderReport: React.FC = () => {
             <HeaderAction icon={Printer} label="طباعة الكل" onClick={() => data && print(data.groups, 'all')} busy={busy === 'all'} disabled={!data?.groups.length} />
             <HeaderAction icon={Download} label="Excel" onClick={handleExport} busy={busy === 'excel'} disabled={!data?.groups.length} />
           </div>
-        </div>
+        </PageHeader>
 
         {error ? (
           <LoadError />
@@ -163,15 +187,22 @@ const ReorderReport: React.FC = () => {
                       </span>
                       <button
                         type="button"
+                        onClick={() => buy(g)}
+                        className="mr-auto inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary-600 px-3 text-xs font-medium text-white hover:bg-primary-700"
+                      >
+                        <ShoppingCart className="h-3.5 w-3.5" /> فاتورة شراء بالكميات
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => print([g], key)}
                         disabled={busy === key}
-                        className="mr-auto inline-flex h-8 items-center gap-1.5 rounded-lg border border-gray-200 px-3 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60"
+                        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-gray-200 px-3 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60"
                       >
                         <Printer className="h-3.5 w-3.5" /> {busy === key ? 'جارٍ…' : 'طباعة القائمة'}
                       </button>
                     </header>
                     <div className="overflow-x-auto">
-                      <table className="w-full min-w-[52rem] text-sm">
+                      <table className="rtable w-full min-w-[52rem] text-sm">
                         <thead className="bg-gray-50">
                           <tr>
                             <Th>الصنف</Th>
@@ -235,7 +266,7 @@ const ReorderReport: React.FC = () => {
           </div>
         )}
       </div>
-    </Layout>
+    </>
   );
 };
 

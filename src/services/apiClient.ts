@@ -3,7 +3,7 @@ import { API_CONFIG, getCurrentApiConfig } from "../config/api";
 import { useSessionAuthStore } from "../stores/sessionAuthStore";
 import toast from "react-hot-toast";
 import { installOfflineAdapter } from "../offline/adapter";
-import { inLocalMode } from "../offline/runtime";
+import { inLocalMode, noteShopSuspended } from "../offline/runtime";
 
 /** stored instead of a server token after signing in on this PC without internet */
 export const OFFLINE_SESSION_TOKEN = "offline-session";
@@ -18,7 +18,6 @@ const updateApiClientBaseURL = () => {
   const currentConfig = getCurrentApiConfig();
   apiClient.defaults.baseURL = currentConfig.baseURL;
   apiClient.defaults.timeout = currentConfig.timeout;
-  console.log("[API CLIENT] Updated baseURL to:", currentConfig.baseURL);
 };
 
 // Initialize with dynamic config
@@ -137,7 +136,6 @@ const isUserNotFoundError = (message: string): boolean => {
 // to prevent duplicate error messages
 apiClient.interceptors.response.use(
   (response) => {
-    console.log("[API CLIENT] Response:", response.status, response.config.url);
     // Check if response has error flag
     if (response.data.error === true || response.data.error === "true") {
       // This is an error response, let it go to the error handler
@@ -161,7 +159,11 @@ apiClient.interceptors.response.use(
 
     // Critical authentication errors - only handle auth redirect here
     // Toast notifications are shown by useApiErrorHandler
-    if ([401, 419].includes(status)) {
+    if (status === 401 && response?.data?.data?.code === "COMPANY_SUSPENDED") {
+      // the shop was suspended: this PC stops selling too (also offline), until it is reactivated
+      noteShopSuspended(response.data.data.reason ?? null);
+      clearAuthAndRedirect(message);
+    } else if ([401, 419].includes(status)) {
       clearAuthAndRedirect(getErrorMessage(status));
     }
     // User not found error
