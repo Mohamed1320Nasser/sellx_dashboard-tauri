@@ -1,0 +1,3 @@
+# The SellX app (sign-in only). The public site is https://sellxpos.com
+User-agent: *
+Disallow: /
