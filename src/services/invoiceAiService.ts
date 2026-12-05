@@ -49,10 +49,16 @@ export interface AiInvoiceResult {
   checks: { linesTotal: number; expectedTotal: number | null; totalsMatch: boolean | null };
 }
 
+export type AiFeatureKey = "invoice_read" | "product_import" | "shop_ask" | "daily_digest";
+
 export interface AiStatus {
   enabled: boolean;
-  features: Partial<Record<"invoice_read" | "product_import", { used: number; limit: number }>>;
+  /** each feature can be turned off for one shop by the super admin (`on`) */
+  features: Partial<Record<Exclude<AiFeatureKey, "daily_digest">, { on?: boolean; used: number; limit: number }>> & { daily_digest?: { on?: boolean } };
 }
+
+/** the add-on is on for this shop and this feature is not switched off */
+export const aiOn = (s: AiStatus | undefined, f: AiFeatureKey) => !!s?.enabled && s.features[f]?.on !== false;
 
 export const invoiceAiService = {
   status: async (companyId: number): Promise<AiStatus> => {

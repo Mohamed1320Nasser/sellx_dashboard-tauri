@@ -17,7 +17,12 @@ function useCashierLimits() {
         const v = r?.[k] ?? r?.data?.permissions?.[k] ?? r?.permissions?.[k];
         return typeof v === "boolean" ? v : null;
       };
-      return { canViewCost: pick("canViewCost"), canViewShopDashboard: pick("canViewShopDashboard") };
+      const max = r?.maxDiscount ?? r?.data?.permissions?.maxDiscount ?? r?.permissions?.maxDiscount;
+      return {
+        canViewCost: pick("canViewCost"),
+        canViewShopDashboard: pick("canViewShopDashboard"),
+        maxDiscount: typeof max === "number" ? max : null,
+      };
     },
     enabled: !!companyId && isCashier,
     staleTime: 5 * 60_000,
@@ -44,4 +49,14 @@ export function useSeesShopDashboard(): boolean | null {
   if (!isCashier) return true;
   if (!data) return null;
   return data.canViewShopDashboard === true;
+}
+
+/**
+ * The largest invoice discount (percent of the subtotal) this user may give; null = no limit
+ * (admins, managers, or a cashier whose answer is still loading). The server enforces it anyway.
+ */
+export function useMaxDiscount(): number | null {
+  const { isCashier, data } = useCashierLimits();
+  if (!isCashier) return null;
+  return data?.maxDiscount ?? null;
 }

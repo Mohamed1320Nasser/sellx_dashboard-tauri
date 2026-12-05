@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import AiButton from "../components/ai/AiButton";
 import { useAiStatus } from "../hooks/api/useAiStatus";
+import { aiOn } from "../services/invoiceAiService";
 import InvoiceAiModal, { type AiInvoiceApply } from "../components/purchases/InvoiceAiModal";
 import { invoiceAiService } from "../services/invoiceAiService";
 import { Button, Card, Input, Select, DatePicker, ConfirmDialog } from "../components/ui";
@@ -721,7 +722,7 @@ const PurchasesCreate: React.FC = () => {
               <p className="text-sm text-gray-500">F6 الباركود · F7 حفظ · تُحفظ مسودة تلقائياً</p>
             </div>
           </div>
-          {aiStatus?.enabled && <AiButton onClick={() => setAiOpen(true)}>قراءة فاتورة المورد</AiButton>}
+          {aiOn(aiStatus, "invoice_read") && <AiButton onClick={() => setAiOpen(true)}>قراءة فاتورة المورد</AiButton>}
         </div>
 
         {/* Draft restore */}

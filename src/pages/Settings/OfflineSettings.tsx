@@ -18,6 +18,7 @@ const ISSUE_LABELS: Record<string, string> = {
   NEGATIVE_STOCK: "بيع بكمية أكبر من الرصيد",
   CREDIT_LIMIT: "تجاوز حد الائتمان للعميل",
   PRICE_CHANGED: "سعر مختلف عن سعر القائمة",
+  DISCOUNT_LIMIT: "خصم أكبر من المسموح للكاشير",
   DELETED_ITEM: "صنف أو عميل حُذف قبل وصول البيع",
   ROLE_CHANGED: "صلاحية المستخدم تغيرت",
   RECEIPT_NUMBER: "رقم الإيصال المطبوع للعميل يختلف عن المسجل",

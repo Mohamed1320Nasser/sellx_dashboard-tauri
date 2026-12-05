@@ -1,6 +1,8 @@
 import {
   Archive,
   BarChart3,
+  BellRing,
+  Bot,
   Building2,
   Calculator,
   Calendar,
@@ -24,7 +26,6 @@ import {
   Settings,
   ShoppingCart,
   SlidersHorizontal,
-  Sparkles,
   Tags,
   TrendingUp,
   Truck,
@@ -55,7 +56,10 @@ export interface PageDef {
  */
 export const PAGES: Record<string, PageDef> = {
   '/': { title: 'لوحة التحكم', permission: 'canViewDashboard', icon: LayoutDashboard },
-  '/alerts': { title: 'التنبيهات الذكية', permission: 'canViewAnalytics', icon: Sparkles },
+  // rule-based (every shop); the sparkle is kept for the AI add-on only
+  '/alerts': { title: 'التنبيهات', permission: 'canViewAnalytics', icon: BellRing, words: 'تنبيهات ذكية نواقص متأخرات تكرار' },
+  // AI add-on: shown in the menu only for shops that have it
+  '/assistant': { title: 'المساعد الذكي', permission: 'canViewAnalytics', icon: Bot, words: 'ذكاء اصطناعي اسأل محلك ملخص يومي AI' },
 
   // sales
   '/sales/create': { title: 'نقطة البيع', permission: 'canCreateSales', icon: MonitorSmartphone, words: 'فاتوره بيع جديده كاشير' },
@@ -149,7 +153,7 @@ export interface NavGroup {
 }
 
 /** The sidebar: a few single pages, then groups by job (sell · buy · stock · money · reports · people · settings) */
-export const NAV_TOP = ['/', '/sales/create', '/alerts'];
+export const NAV_TOP = ['/', '/sales/create', '/alerts', '/assistant'];
 export const NAV_GROUPS: NavGroup[] = [
   { name: 'المبيعات', icon: Receipt, items: ['/sales', '/quotes', '/returns', '/clients', '/cash-registers', '/shifts'] },
   { name: 'المشتريات', icon: ShoppingCart, items: ['/purchases', '/purchases/returns', '/suppliers'] },

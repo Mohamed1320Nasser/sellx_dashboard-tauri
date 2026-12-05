@@ -40,7 +40,7 @@ class SessionAuthService {
   // Get baseURL dynamically from config (supports Electron stored config)
   private getBaseURL(): string {
     const config = getApiConfig();
-    return config.baseURL || import.meta.env.VITE_API_BASE_URL || "https://api.sellx.monasser.me"
+    return config.baseURL || import.meta.env.VITE_API_BASE_URL || "https://api.sellxpos.com"
   }
 
   // Get the appropriate storage based on remember me setting
@@ -93,21 +93,27 @@ class SessionAuthService {
   async submitLogin(
     emailOrUsername: string,
     password: string,
-    rememberMe: boolean = false
+    rememberMe: boolean = false,
+    /** the "مدير النظام" tab: the super admin's own sign-in (no shop) */
+    admin: boolean = false
   ): Promise<AuthResponse> {
     try {
-      const response = await fetch(`${this.getBaseURL()}/auth/login`, {
+      const response = await fetch(`${this.getBaseURL()}${admin ? "/auth/admin/login" : "/auth/login"}`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({
-          emailOrUsername: emailOrUsername,
-          password,
-          identifier: deviceId(),
-          source: "web",
-          rememberMe: rememberMe,
-        }),
+        body: JSON.stringify(
+          admin
+            ? { emailOrPhone: emailOrUsername, password, identifier: deviceId(), rememberMe }
+            : {
+                emailOrUsername: emailOrUsername,
+                password,
+                identifier: deviceId(),
+                source: "web",
+                rememberMe: rememberMe,
+              }
+        ),
       });
 
       if ([502, 503, 504].includes(response.status)) {

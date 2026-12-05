@@ -26,7 +26,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  SELLX_API_URL: ${{ vars.SELLX_API_URL || 'https://api.sellx.monasser.me' }}
+  SELLX_API_URL: ${{ vars.SELLX_API_URL || 'https://api.sellxpos.com' }}
 
 jobs:
   build:

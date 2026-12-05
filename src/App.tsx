@@ -18,6 +18,7 @@ import ScrollToTop from './components/common/ScrollToTop';
 import { isTauri } from './services/tauriBridge';
 import './utils/clearOldAuth'; // Clear old localStorage auth
 import Login from './pages/Login';
+const AdminApp = lazy(() => import('./pages/admin/AdminApp'));
 import CompanyRegister from './pages/CompanyRegister';
 import ForgotPassword from './pages/ForgotPassword';
 import VerifyOTP from './pages/VerifyOTP';
@@ -86,6 +87,7 @@ const SlowMovingReport = lazy(() => import('./pages/SlowMovingReport'));
 const ExpiryReport = lazy(() => import('./pages/ExpiryReport'));
 const ReorderReport = lazy(() => import('./pages/ReorderReport'));
 const Alerts = lazy(() => import('./pages/Alerts'));
+const AiAssistant = lazy(() => import('./pages/AiAssistant'));
 const TaxSettings = lazy(() => import('./pages/Settings/TaxSettings'));
 import NoInternetPage from './pages/NoInternetPage';
 import OfflineSettings from './pages/Settings/OfflineSettings';
@@ -98,6 +100,8 @@ const ExpenseCategories = lazy(() => import('./pages/ExpenseCategories'));
 
 const App: React.FC = () => {
     const isAuthenticated = useSessionAuthStore((state) => state.isAuthenticated);
+    // the account's own role (not its shop role): "admin" = SellX super admin
+    const isSuperAdmin = useSessionAuthStore((state) => state.user?.systemRole === 'admin');
     const isLoading = useSessionAuthStore((state) => state.isLoading);
     const initialize = useSessionAuthStore((state) => state.initialize);
     const { language, setLanguage } = useUIStore();
@@ -247,6 +251,9 @@ const App: React.FC = () => {
                                             <p className="mt-4 text-gray-600">جاري التحميل...</p>
                                         </div>
                                     </div>
+                                ) : isAuthenticated && isSuperAdmin ? (
+                                    // the super admin has no shop: their own panel, with its own layout
+                                    <AdminApp />
                                 ) : isAuthenticated ? (
                                     // one layout for every signed-in page: the sidebar and header stay mounted between pages
                                     <Layout>
@@ -293,6 +300,7 @@ const App: React.FC = () => {
                                         <Route path="/reports/expiry" element={<ExpiryReport />} />
                                         <Route path="/reports/reorder" element={<ReorderReport />} />
                                         <Route path="/alerts" element={<Alerts />} />
+                                        <Route path="/assistant" element={<AiAssistant />} />
                                         <Route path="/financial-reports" element={<FinancialReports />} />
                                         <Route path="/category-report" element={<CategoryReport />} />
                                         <Route path="/analytics" element={<Analytics />} />

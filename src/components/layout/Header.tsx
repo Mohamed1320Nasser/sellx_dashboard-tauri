@@ -4,6 +4,7 @@ import { openCommandPalette } from '../common/CommandPalette';
 import HeaderCalculator from './HeaderCalculator';
 import { SEARCH_SHORTCUT } from '../../utils/shortcuts';
 import { useAlerts } from '../../hooks/api/useAlerts';
+import { useUnseenDigest } from '../../hooks/api/useDailyDigest';
 import { usePermissionStore } from '../../stores/permissionStore';
 import { useSessionAuthStore } from '../../stores/sessionAuthStore';
 import { useUIStore } from '../../stores/uiStore';
@@ -23,7 +24,9 @@ const Header: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
     const canSeeAlerts = usePermissionStore((s) => s.hasPermission('canViewAnalytics'));
     const canManageSettings = usePermissionStore((s) => s.hasPermission('canManageUserRoles'));
     const { data: alerts } = useAlerts();
-    const alertCount = alerts ? alerts.counts.lowStock + alerts.counts.overdueSales + alerts.counts.duplicateProducts + alerts.counts.duplicatePhones : 0;
+    // + 1 for a new nightly summary (AI add-on), shown at the top of the alerts page
+    const unseenDigest = useUnseenDigest();
+    const alertCount = (alerts ? alerts.counts.lowStock + alerts.counts.overdueSales + alerts.counts.duplicateProducts + alerts.counts.duplicatePhones : 0) + unseenDigest;
 
     // Close user menu when clicking outside
     useEffect(() => {
@@ -118,10 +121,10 @@ const Header: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
                     {canSeeAlerts && (
                         <button
                             type="button"
-                            onClick={() => navigate('/alerts')}
+                            onClick={() => navigate(unseenDigest ? '/assistant#summary' : '/alerts')}
                             className="relative p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg flex-shrink-0 transition-colors"
                             title={alertCount ? `${alertCount} تنبيه` : 'لا توجد تنبيهات'}
-                            aria-label="التنبيهات الذكية"
+                            aria-label="التنبيهات"
                         >
                             <Bell className="w-5 h-5" />
                             {alertCount > 0 && (

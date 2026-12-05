@@ -41,7 +41,7 @@ openssl rand -hex 32 > ~/.tauri/sellx-release-token          # once; the same va
 gh secret set DESKTOP_RELEASE_TOKEN               < ~/.tauri/sellx-release-token
 ```
 Every build needs the signing key now (the updater is on); tagged builds also need the token.
-CI publishes to `https://api.sellx.monasser.me` unless the repository variable `SELLX_API_URL` says otherwise.
+CI publishes to `https://api.sellxpos.com` unless the repository variable `SELLX_API_URL` says otherwise.
 
 ### 1.3 API server (production)
 
@@ -49,7 +49,7 @@ CI publishes to `https://api.sellx.monasser.me` unless the repository variable `
 2. `.env`:
    ```
    DESKTOP_RELEASE_TOKEN=<contents of ~/.tauri/sellx-release-token>
-   CDN_LINK=https://api.sellx.monasser.me
+   CDN_LINK=https://api.sellxpos.com
    ```
    No token = publishing is off (CI gets 401). Without `CDN_LINK` the download links use the address the request came to.
 3. `CDN_DIR` must be on persistent storage: it holds the bundles (`app-updates/`). It is served by the API itself.
@@ -65,7 +65,7 @@ app installs **per user**, so updates install silently with no administrator pro
 
 1. **Uninstall** "SellX POS" from Windows Settings → Apps. Data is on the server; nothing is lost.
    Leave "delete the application data" unticked to keep the printer settings.
-2. Install from the download link: **https://api.sellx.monasser.me/app-updates/download/SellX-POS-windows-x64-setup.exe**
+2. Install from the download link: **https://api.sellxpos.com/app-updates/download/SellX-POS-windows-x64-setup.exe**
 
 From then on, every later version arrives through the in-app banner.
 
@@ -100,7 +100,7 @@ Rules:
 ## 4. Withdraw a release or make it mandatory
 
 ```bash
-TOKEN=$(cat ~/.tauri/sellx-release-token); API=https://api.sellx.monasser.me
+TOKEN=$(cat ~/.tauri/sellx-release-token); API=https://api.sellxpos.com
 curl -s -H "X-Release-Token: $TOKEN" $API/desktop/releases                       # list
 curl -s -X PATCH -H "X-Release-Token: $TOKEN" -H 'Content-Type: application/json' \
      -d '{"mandatory":true}' $API/desktop/releases/1.1.0                          # make mandatory
@@ -124,6 +124,6 @@ curl -s -X PATCH -H "X-Release-Token: $TOKEN" -H 'Content-Type: application/json
 | CI: `is not an annotated tag` | Tag with `git tag -a vX.Y.Z -m "…"`. |
 | CI publish: HTTP 401 | `DESKTOP_RELEASE_TOKEN` differs between GitHub and the API `.env` (or the API was not restarted). |
 | CI publish: HTTP 413 | Upload size limit of the web server / proxy (section 1.3, step 4). |
-| App never shows the banner | `curl https://api.sellx.monasser.me/desktop/updates/windows/x86_64/1.0.1` → 200 with JSON means an update exists; 204 means no newer **active** release for that platform. Dev builds (`tauri dev`) and the web version never check. |
+| App never shows the banner | `curl https://api.sellxpos.com/desktop/updates/windows/x86_64/1.0.1` → 200 with JSON means an update exists; 204 means no newer **active** release for that platform. Dev builds (`tauri dev`) and the web version never check. |
 | Update fails with a signature error | The bundle wasn't signed with the key whose public half is in the installed app. Check the CI secrets hold `sellx-pos-updater.key`. |
 | Banner on a PC still on 1.0.0 | It can't: 1.0.0 has no updater. Do section 2 on that PC. |

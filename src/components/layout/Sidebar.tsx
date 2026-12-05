@@ -6,6 +6,10 @@ import { NAV_GROUPS, NAV_TOP, PAGES, type Perm } from '../../config/pages';
 import { Menu, X, FileText, User } from 'lucide-react';
 import { shortcutFor } from '../../utils/shortcuts';
 import { useAlerts } from '../../hooks/api/useAlerts';
+import { useDailyDigest, useUnseenDigest } from '../../hooks/api/useDailyDigest';
+import { usePermissionStore } from '../../stores/permissionStore';
+import { useAiStatus } from '../../hooks/api/useAiStatus';
+import { aiOn } from '../../services/invoiceAiService';
 import { useSessionAuthStore } from '../../stores/sessionAuthStore';
 import { useUIStore } from '../../stores/uiStore';
 import { PermissionGuard } from '../common/PermissionGuard';
@@ -47,6 +51,12 @@ const Sidebar: React.FC = () => {
     const navRef = useRef<HTMLElement>(null);
     const { data: alerts } = useAlerts();
     const alertCount = alerts ? alerts.counts.lowStock + alerts.counts.overdueSales + alerts.counts.duplicateProducts + alerts.counts.duplicatePhones : 0;
+    // the AI assistant: only in shops with the add-on; a dot for a summary not opened yet
+    const { isSuccess: hasDigest, companyId } = useDailyDigest();
+    const canAsk = usePermissionStore((s) => s.hasPermission('canViewAnalytics'));
+    const { data: aiStatus } = useAiStatus(canAsk ? companyId : undefined);
+    const hasAi = hasDigest || aiOn(aiStatus, 'shop_ask');
+    const newDigest = useUnseenDigest();
     const isRestoringRef = useRef(false);
 
     // Restore scroll position on mount
@@ -166,6 +176,9 @@ const Sidebar: React.FC = () => {
                                     {!sidebarCollapsed && (
                                         <span className="truncate">{item.name}</span>
                                     )}
+                                    {!sidebarCollapsed && item.href === '/assistant' && newDigest > 0 && (
+                                        <span className="mr-2 h-2 w-2 rounded-full bg-primary-400" title="ملخص جديد" />
+                                    )}
                                     {!sidebarCollapsed && item.href === '/alerts' && alertCount > 0 && (
                                         <span className="mr-2 rounded-full bg-amber-500 px-1.5 text-[11px] font-bold leading-5 text-white">{alertCount > 99 ? '99+' : alertCount}</span>
                                     )}
@@ -244,7 +257,7 @@ const Sidebar: React.FC = () => {
                         ref={navRef}
                         className="flex-1 p-3 space-y-1 overflow-y-auto scrollbar-sidebar"
                     >
-                        {navigationItems.map((item) => renderNavigationItem(item))}
+                        {navigationItems.filter((item) => item.href !== '/assistant' || hasAi).map((item) => renderNavigationItem(item))}
                     </nav>
 
                     {/* Modern Footer with User Info - Dark Theme */}

@@ -1,7 +1,8 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { useWarehouses } from "../hooks/api/useWarehouses";
 import { PageHeader } from '../components/ui';
-import { ArrowDown, ArrowUp, Download, FileText, Play, Save, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Download, FileText, Play, Save, Trash2, X } from "lucide-react";
 import toast from "react-hot-toast";
 import { Button, ConfirmDialog, Modal } from "../components/ui";
 import { HeaderAction } from "../components/ui/HeaderAction";
@@ -134,6 +135,28 @@ const ReportBuilder: React.FC = () => {
       run({ ...c, from: daysAgo(days), to: toLocalDay(new Date()) });
     } else run(c);
   };
+
+  // opened from "Ask your shop": show the report the answer came from, with its exact period
+  const location = useLocation();
+  const askState = location.state as { config?: BuilderConfig; clientName?: string } | null;
+  const fromAsk = askState?.config;
+  // the customer an answer was about: there is no customer picker here, so it shows as a chip that can be removed
+  const askClient = askState?.clientName;
+  const askOpened = useRef(false);
+  useEffect(() => {
+    if (!fromAsk || askOpened.current || !catalog.data) return;
+    askOpened.current = true;
+    setSource(fromAsk.source);
+    setColumns(fromAsk.columns);
+    setGroupBy(fromAsk.groupBy ?? "");
+    setFilters(fromAsk.filters ?? {});
+    setSort(fromAsk.sort);
+    if (fromAsk.from && fromAsk.to) {
+      setFrom(fromAsk.from);
+      setTo(fromAsk.to);
+    }
+    run(fromAsk);
+  }, [fromAsk, catalog.data]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const toggleColumn = (k: string) => setColumns((cols) => (cols.includes(k) ? cols.filter((c) => c !== k) : def ? def.fields.map((f) => f.key).filter((f) => f === k || cols.includes(f)) : [...cols, k]));
 
@@ -303,6 +326,16 @@ const ReportBuilder: React.FC = () => {
             ])}
             {def?.filters.includes("warehouseId") && (
               <WarehousePicker allowAll label="المخزن" labelClassName="mb-1 block text-xs font-medium text-gray-600" value={filters.warehouseId ?? ""} onChange={(id) => setFilters((f) => ({ ...f, warehouseId: id }))} />
+            )}
+            {!!filters.clientId && def?.filters.includes("clientId") && (
+              <div className="flex items-end">
+                <span className="mb-1 flex items-center gap-1.5 rounded-full border border-primary-200 bg-primary-50 px-3 py-1.5 text-xs font-medium text-primary-800">
+                  العميل: {askClient ?? `#${filters.clientId}`}
+                  <button type="button" onClick={() => setFilters((f) => Object.fromEntries(Object.entries(f).filter(([k]) => k !== "clientId")))} className="rounded-full p-0.5 hover:bg-primary-100" aria-label="إلغاء فلتر العميل">
+                    <X className="h-3 w-3" />
+                  </button>
+                </span>
+              </div>
             )}
             {def?.filters.includes("lowStock") && (
               <label className="flex items-center gap-2 self-end pb-2 text-sm text-gray-600">

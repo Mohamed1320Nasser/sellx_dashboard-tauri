@@ -24,7 +24,7 @@ export interface PermissionResponse {
 }
 
 class PermissionService {
-  private baseURL = import.meta.env.VITE_API_URL || "https://api.sellx.monasser.me"
+  private baseURL = import.meta.env.VITE_API_URL || "https://api.sellxpos.com"
   private requestCache = new Map<
     string,
     { data: PermissionResponse; timestamp: number }

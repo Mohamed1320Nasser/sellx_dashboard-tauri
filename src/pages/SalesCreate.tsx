@@ -21,6 +21,7 @@ import { useCreateClient, useClientBalance } from "../hooks/api/useClients";
 import ClientPicker, { PickedClient } from "../components/sales/ClientPicker";
 import { usePriceLists, usePriceListPrices } from "../hooks/api/usePriceLists";
 import { useCurrentShift } from "../hooks/api/useShifts";
+import { useMaxDiscount } from "../hooks/useCanViewCost";
 import { useProductsInfinite } from "../hooks/api/useProducts";
 import { useCategories } from "../hooks/api/useCategories";
 import { useActiveTaxSettings } from "../hooks/api/useTax";
@@ -321,6 +322,15 @@ const SaleScreen: React.FC<SaleScreenProps> = ({ tabId, active, prefill, onSumma
     }
     return 0;
   }, [watchedDiscountType, watchedDiscountAmount, watchedDiscountPercent, subtotal]);
+
+  // A cashier's discount limit (set by the owner on the Users page; the server checks it too)
+  const maxDiscount = useMaxDiscount();
+  const discountTooBig =
+    maxDiscount !== null && discountAmount > 0 && discountAmount > (subtotal * maxDiscount) / 100 + 0.005
+      ? `أقصى خصم مسموح لك ${maxDiscount}% (${formatCurrency((subtotal * maxDiscount) / 100)}). الخصم الأكبر يحتاج مدير`
+      : null;
+  const discountProblemRef = useRef<string | null>(null);
+  discountProblemRef.current = discountTooBig;
 
   // Calculate tax
   const taxableAmount = subtotal - discountAmount;
@@ -714,6 +724,10 @@ const SaleScreen: React.FC<SaleScreenProps> = ({ tabId, active, prefill, onSumma
     }
     if (splitProblemRef.current) {
       toast.error(splitProblemRef.current);
+      return;
+    }
+    if (discountProblemRef.current) {
+      toast.error(discountProblemRef.current);
       return;
     }
     if (skipConfirm) {
@@ -1514,6 +1528,8 @@ const SaleScreen: React.FC<SaleScreenProps> = ({ tabId, active, prefill, onSumma
                     className="text-sm"
                   />
                 )}
+
+                {discountTooBig && <p className="text-xs text-red-600">{discountTooBig}</p>}
 
                 {watch("paymentMethod") === "CREDIT" && (
                   <div className="space-y-1">

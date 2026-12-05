@@ -23,6 +23,7 @@ import toast from 'react-hot-toast';
 import { formatQty } from "../utils/quantity";
 import { useWarehouses } from "../hooks/api/useWarehouses";
 import { useAiStatus } from "../hooks/api/useAiStatus";
+import { aiOn } from "../services/invoiceAiService";
 import AiButton from "../components/ai/AiButton";
 import ProductImportModal from "../components/products/ProductImportModal";
 
@@ -403,7 +404,7 @@ const Products: React.FC = () => {
         {/* Header */}
         <PageHeader title="إدارة المنتجات" subtitle="إدارة منتجات المتجر والتحكم في المخزون">
           <PermissionGuard permission="canCreateProducts">
-            {aiStatus?.enabled && <AiButton onClick={() => setImportOpen(true)}>إضافة أصناف من صورة أو ملف</AiButton>}
+            {aiOn(aiStatus, "product_import") && <AiButton onClick={() => setImportOpen(true)}>إضافة أصناف من صورة أو ملف</AiButton>}
             <Button onClick={() => navigate('/products/create')}>
               <Plus className="w-4 h-4 ml-2" />
               إضافة منتج جديد

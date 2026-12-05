@@ -178,6 +178,29 @@ const UserManagement: React.FC = () => {
         ),
     },
     {
+      key: "maxDiscount",
+      mobile: "hide",
+      label: "أقصى خصم",
+      render: (record: any) => {
+        if (record.role !== "CASHIER") return <span className="text-xs text-gray-400">بلا حد</span>;
+        const current = Number(record.maxDiscount ?? 10);
+        const presets = [0, 5, 10, 15, 20, 30, 50, 100];
+        const values = presets.includes(current) ? presets : [...presets, current].sort((a, b) => a - b);
+        return (
+          <div className="w-28" title="أكبر خصم على الفاتورة يقدر الكاشير يعمله بنفسه. الأكبر منه يحتاج مدير">
+            <Select
+              options={values.map((v) => ({ value: String(v), label: v === 0 ? "ممنوع" : v === 100 ? "بلا حد" : `${v}%` }))}
+              value={String(current)}
+              disabled={myRole !== "ADMIN" || updateMutation.isPending}
+              onChange={(v) =>
+                updateMutation.mutate({ userId: Number(record.user?.id), data: { companyId: company?.companyId, maxDiscount: Number(v) } })
+              }
+            />
+          </div>
+        );
+      },
+    },
+    {
       key: "isActive",
       label: "الحالة",
       render: (record: any) => (

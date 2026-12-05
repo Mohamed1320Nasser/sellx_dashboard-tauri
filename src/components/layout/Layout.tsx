@@ -1,4 +1,5 @@
 import React, { Suspense, useEffect, useRef } from 'react';
+import AnnouncementBar from './AnnouncementBar';
 import Sidebar from './Sidebar';
 import Header from './Header';
 import DesktopUpdateBanner from './DesktopUpdateBanner';
@@ -76,6 +77,7 @@ const Layout: React.FC<LayoutProps> = ({ children, compact: compactProp }) => {
                         <OfflineBar />
                         <DesktopUpdateBanner />
                         <WhatsNewBar />
+                        <AnnouncementBar />
                         {suspended ? (
                             <CompanySuspendedPanel />
                         ) : !allowed ? (

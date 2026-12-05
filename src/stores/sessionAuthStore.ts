@@ -84,7 +84,8 @@ export const useSessionAuthStore = create<SessionAuthStore>((set, get) => ({
       const response = await sessionAuthService.submitLogin(
         credentials.emailOrUsername,
         credentials.password,
-        credentials.rememberMe || false
+        credentials.rememberMe || false,
+        !!credentials.isAdmin
       );
 
       if (response.success && response.data) {
@@ -96,6 +97,8 @@ export const useSessionAuthStore = create<SessionAuthStore>((set, get) => ({
         const mappedUser = {
           ...user,
           role: mapUserRoleToCompanyRole(user.role, user.companyRole),
+          // the account's own role: "admin" = the super admin (opens the admin panel, not a shop)
+          systemRole: user.role,
         };
 
         // Create company object with backward compatibility (companyId and company.name)
@@ -202,6 +205,7 @@ export const useSessionAuthStore = create<SessionAuthStore>((set, get) => ({
       const mappedUser = {
         ...user,
         role: mapUserRoleToCompanyRole(user.role, user.companyRole),
+        systemRole: user.role,
       };
 
       // Get company from sessionStorage (saved during login)

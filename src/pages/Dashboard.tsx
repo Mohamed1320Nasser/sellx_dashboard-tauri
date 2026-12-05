@@ -1,3 +1,6 @@
+import AiStrip from "../components/ai/AiStrip";
+import { useAiStatus } from "../hooks/api/useAiStatus";
+import { aiOn } from "../services/invoiceAiService";
 import React, { Suspense, lazy, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -16,7 +19,7 @@ import {
   UserPlus,
   Users,
   Wallet,
-  Sparkles,
+  BellRing,
   Clock,
   Copy,
   PauseCircle,
@@ -163,6 +166,7 @@ const Dashboard: React.FC = () => {
   const seesShop = useSeesShopDashboard();
   const ownView = seesShop === false || data?.scope === 'own';
   const { data: smart } = useAlerts();
+  const { data: aiStatus } = useAiStatus(companyId);
   const rec = smart?.receivables;
   const smartTotal = smart ? smart.counts.lowStock + smart.counts.overdueSales + smart.counts.duplicateProducts + smart.counts.duplicatePhones : 0;
   // low stock and overdue invoices have their own cards further down; the strip names only the rest
@@ -262,11 +266,14 @@ const Dashboard: React.FC = () => {
             </section>
           )}
 
+          {/* AI assistant in one line (add-on: owners and managers of shops that have it) */}
+          {(aiOn(aiStatus, "shop_ask") || aiOn(aiStatus, "daily_digest")) && !ownView && <AiStrip ask={aiOn(aiStatus, "shop_ask")} />}
+
           {/* Smart alerts at a glance (managers) */}
           {smart && smartTotal > 0 && (
             <Link to="/alerts" className={`${card} flex flex-wrap items-center gap-x-6 gap-y-2 px-5 py-3 transition hover:border-amber-300`}>
               <span className="flex items-center gap-2 text-sm font-semibold text-gray-900">
-                <Sparkles className="h-5 w-5 text-amber-500" /> التنبيهات الذكية
+                <BellRing className="h-5 w-5 text-amber-500" /> التنبيهات
               </span>
               {overdueInStrip > 0 && <span className="flex items-center gap-1.5 text-sm text-red-700"><Clock className="h-4 w-4" /> {formatNumber(overdueInStrip)} فاتورة متأخرة السداد</span>}
               {duplicates > 0 && (

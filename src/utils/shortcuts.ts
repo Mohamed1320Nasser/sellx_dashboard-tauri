@@ -24,7 +24,7 @@ export const PAGE_SHORTCUTS: PageShortcut[] = [
   { code: "KeyB", label: "Alt+B", href: "/purchases", name: "المشتريات", permission: "canViewPurchases" },
   { code: "KeyQ", label: "Alt+Q", href: "/quotes", name: "عروض الأسعار", permission: "canViewQuotes" },
   { code: "KeyT", label: "Alt+T", href: "/stocktakes", name: "جرد المخزون", permission: "canViewProducts" },
-  { code: "KeyA", label: "Alt+A", href: "/alerts", name: "التنبيهات الذكية", permission: "canViewAnalytics" },
+  { code: "KeyA", label: "Alt+A", href: "/alerts", name: "التنبيهات", permission: "canViewAnalytics" },
   { code: "KeyR", label: "Alt+R", href: "/reports", name: "كل التقارير", permission: "canViewFinancialReports" },
 ];
 

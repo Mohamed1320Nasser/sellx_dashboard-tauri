@@ -1,7 +1,7 @@
 import React from 'react';
 import { useWarehouses } from '../hooks/api/useWarehouses';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, CalendarClock, CheckCircle2, FileCheck, ChevronLeft, Clock, Copy, PackageX, RefreshCw, Sparkles, Users, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, CalendarClock, CheckCircle2, FileCheck, ChevronLeft, Clock, Copy, PackageX, RefreshCw, BellRing, Users, type LucideIcon } from 'lucide-react';
 import { useAlerts } from '../hooks/api/useAlerts';
 import { formatCurrency, formatNumber } from '../utils/currencyUtils';
 import { formatTableDate } from '../utils/dateUtils';
@@ -83,10 +83,10 @@ const Alerts: React.FC = () => {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-start gap-3">
             <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary-600 text-white shadow-sm">
-              <Sparkles className="h-5 w-5" />
+              <BellRing className="h-5 w-5" />
             </span>
             <div>
-              <h1 className="text-2xl font-bold text-gray-900">التنبيهات الذكية</h1>
+              <h1 className="text-2xl font-bold text-gray-900">التنبيهات</h1>
               <p className="text-sm text-gray-500">مخزون تحت الحد، فواتير متأخرة السداد، وتكرار في الأصناف والعملاء</p>
             </div>
           </div>
