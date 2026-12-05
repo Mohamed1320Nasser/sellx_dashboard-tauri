@@ -11,6 +11,8 @@ export interface CompanyRegisterRequest {
   ownerEmail: string;
   ownerPhone?: string;
   password: string;
+  /** Google reCAPTCHA answer (when the check is turned on) */
+  recaptchaToken?: string;
 }
 
 export interface Company {

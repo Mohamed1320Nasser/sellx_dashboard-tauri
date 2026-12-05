@@ -8,6 +8,7 @@ import { Button, Input, Card } from '../components/ui';
 import { useMutation } from '@tanstack/react-query';
 import { companyService } from '../services/companyService';
 import { showErrorToast, showSuccessToast } from '../utils/errorHandler';
+import Recaptcha, { RECAPTCHA_SITE_KEY, type RecaptchaHandle } from '../components/Recaptcha';
 
 const companyRegisterSchema = z.object({
     companyName: z.string().min(2, 'اسم الشركة يجب أن يكون على الأقل حرفين').max(100, 'اسم الشركة لا يمكن أن يتجاوز 100 حرف'),
@@ -33,6 +34,11 @@ const CompanyRegister: React.FC = () => {
     const [logoFile, setLogoFile] = useState<File | null>(null);
     const [logoPreview, setLogoPreview] = useState<string | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
+
+    // reCAPTCHA answer (single use: cleared after every attempt)
+    const [captchaToken, setCaptchaToken] = useState('');
+    const [captchaError, setCaptchaError] = useState<string | undefined>();
+    const captchaRef = useRef<RecaptchaHandle>(null);
 
     // Track whether the user manually edited the username so we stop auto-filling it
     const [usernameEdited, setUsernameEdited] = useState(false);
@@ -67,8 +73,11 @@ const CompanyRegister: React.FC = () => {
             navigate('/login');
         },
         onError: (error: any) => {
-            const errorMessage = error?.response?.data?.msg || error?.message || 'حدث خطأ أثناء تسجيل الشركة';
+            const msg: string | undefined = error?.response?.data?.msg;
+            // the server checks the same fields as this form; anything it still rejects gets one clear message
+            const errorMessage = msg && msg !== 'Invalid body' ? msg : 'تأكد من صحة البيانات المدخلة ثم حاول مرة أخرى';
             showErrorToast(errorMessage);
+            captchaRef.current?.reset(); // a reCAPTCHA answer works only once
         },
     });
 
@@ -109,6 +118,10 @@ const CompanyRegister: React.FC = () => {
     };
 
     const onSubmit = async (data: CompanyRegisterForm) => {
+        if (RECAPTCHA_SITE_KEY && !captchaToken) {
+            setCaptchaError('يرجى تأكيد أنك لست روبوت');
+            return;
+        }
         setIsSubmitting(true);
         try {
             // Clean up empty optional fields
@@ -118,6 +131,7 @@ const CompanyRegister: React.FC = () => {
                 companyAddress: data.companyAddress || undefined,
                 taxNumber: data.taxNumber || undefined,
                 ownerPhone: data.ownerPhone || undefined,
+                recaptchaToken: captchaToken || undefined,
             };
 
             await registerCompanyMutation.mutateAsync({ data: cleanedData, logoFile: logoFile || undefined });
@@ -293,6 +307,15 @@ const CompanyRegister: React.FC = () => {
                                 </div>
                             </div>
                         </div>
+
+                        <Recaptcha
+                            ref={captchaRef}
+                            onChange={(t) => {
+                                setCaptchaToken(t);
+                                if (t) setCaptchaError(undefined);
+                            }}
+                            error={captchaError}
+                        />
 
                         {/* Submit Buttons */}
                         <div className="flex items-center justify-between pt-4">
