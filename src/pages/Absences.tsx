@@ -261,7 +261,7 @@ const Absences: React.FC = () => {
 
         {/* Statistics Cards */}
         {summary && (
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="tile-row grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Tile index={0} icon={FileText} label="إجمالي الغياب" value={summary.totalAbsences} />
             <Tile index={1} icon={Wallet} tone="good" label="إجازات مدفوعة" value={summary.paidLeaveCount || 0} />
             <Tile index={2} icon={AlertCircle} tone={(summary.unpaidLeaveCount || 0) > 0 ? "warn" : "default"} label="غياب غير مدفوع" value={summary.unpaidLeaveCount || 0} />

@@ -420,6 +420,21 @@ const SaleScreen: React.FC<SaleScreenProps> = ({ tabId, active, prefill, onSumma
     }
   };
 
+  // Enter in the product search: one match or an exact barcode/SKU adds it; a code that isn't
+  // listed yet (a scanner types faster than the search) goes through the barcode lookup.
+  const searchEnter = (text: string) => {
+    const t = text.trim();
+    if (!t) return;
+    const exact = productOptions.find(({ product }: any) => product.barcode === t || product.sku === t);
+    const pick = exact ?? (productOptions.length === 1 ? productOptions[0] : undefined);
+    if (pick) {
+      if (addItem(pick.product)) setProductSearch("");
+    } else if (!/\s/.test(t) && /\d/.test(t)) {
+      setProductSearch("");
+      void handleBarcodeScan(t);
+    }
+  };
+
   // Auto-focus barcode input on mount
   useEffect(() => {
     barcodeInputRef.current?.focus();
@@ -1306,6 +1321,7 @@ const SaleScreen: React.FC<SaleScreenProps> = ({ tabId, active, prefill, onSumma
               searchRef={productSearchRef}
               search={productSearch}
               onSearch={setProductSearch}
+              onSearchEnter={searchEnter}
               options={productOptions}
               selectedQty={getSelectedQuantity}
               priceOf={priceFor}

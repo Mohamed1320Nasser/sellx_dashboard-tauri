@@ -259,7 +259,7 @@ const Dashboard: React.FC = () => {
                   >
                     <q.icon className="h-4 w-4 text-primary-600" />
                     {q.label}
-                    {key && <kbd className="rounded border border-gray-200 bg-gray-50 px-1 font-mono text-[10px] text-gray-500" dir="ltr">{key}</kbd>}
+                    {key && <kbd className="rounded border border-gray-200 bg-gray-50 px-1 font-mono text-[10px] text-gray-500 max-md:hidden" dir="ltr">{key}</kbd>}
                   </Link>
                 );
               })}

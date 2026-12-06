@@ -224,7 +224,7 @@ const ProductDetails: React.FC = () => {
               <span>العودة</span>
             </Button>
             <div className="min-w-0">
-              <h1 className="truncate text-2xl font-bold text-gray-900">{product.name}</h1>
+              <h1 className="line-clamp-2 break-words text-xl font-bold text-gray-900 sm:truncate sm:text-2xl">{product.name}</h1>
               <p className="text-sm text-gray-500">
                 {product.category?.name || 'بدون فئة'}
                 {product.sku && (

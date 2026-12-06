@@ -110,7 +110,7 @@ const Commissions: React.FC = () => {
                     </button>
                   </p>
                 )}
-                <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+                <div className="tile-row grid grid-cols-2 gap-3 lg:grid-cols-3">
                   <Tile label="إجمالي العمولات" value={formatCurrency(data.totals.commission)} sub={monthLabel(data.month)} />
                   <Tile label="صافي المبيعات" value={formatCurrency(data.totals.netSales)} sub="بعد الخصم والمرتجعات" />
                   <Tile label="بائعون لهم عمولة" value={formatNumber(data.totals.people)} sub={`من ${formatNumber(data.rows.length)} باعوا هذا الشهر`} />

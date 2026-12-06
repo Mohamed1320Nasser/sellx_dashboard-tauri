@@ -314,7 +314,7 @@ const Sales: React.FC = () => {
         </PageHeader>
 
         {/* Summary Cards - 2 rows, 3 cards each */}
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="tile-row grid grid-cols-2 gap-3 lg:grid-cols-4">
           <StatTile
             index={0}
             label={ownTotals ? 'فواتيرك' : 'المبيعات'}

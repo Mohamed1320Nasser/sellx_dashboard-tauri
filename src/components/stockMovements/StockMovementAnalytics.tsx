@@ -85,7 +85,7 @@ const StockMovementAnalytics: React.FC<StockMovementAnalyticsProps> = () => {
 
   if (summaryLoading || lowStockLoading) {
     return (
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-2 gap-3 md:gap-6 lg:grid-cols-4">
         {[...Array(4)].map((_, i) => (
           <Card key={i} className="animate-pulse">
             <div className="p-6">
@@ -104,7 +104,7 @@ const StockMovementAnalytics: React.FC<StockMovementAnalyticsProps> = () => {
   return (
     <div className="space-y-6">
       {/* Key Metrics */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-2 gap-3 md:gap-6 lg:grid-cols-4">
         <StatisticsCard
           icon={Activity}
           title="إجمالي الحركات"

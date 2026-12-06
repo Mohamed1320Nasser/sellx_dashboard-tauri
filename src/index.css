@@ -42,12 +42,17 @@
   table.rtable { min-width: 0 !important; }
   table.rtable thead { display: none; }
   table.rtable, table.rtable tbody, table.rtable tfoot, table.rtable tr, table.rtable td { display: block; width: 100%; }
-  table.rtable tr { padding: 0.75rem 1rem; border-bottom: 1px solid #f3f4f6; }
+  /* two fields per line; the first cell (the row's name) is the card's heading, without a label */
+  table.rtable tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 1rem; padding: 0.6rem 1rem; border-bottom: 1px solid #f3f4f6; }
+  table.rtable td:first-child, table.rtable td[data-label=""] { grid-column: 1 / -1; }
+  table.rtable tbody td:first-child::before { display: none; }
   table.rtable td { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; padding: 0.15rem 0 !important; border: 0 !important; text-align: right !important; white-space: normal !important; max-width: none !important; }
-  table.rtable td::before { content: attr(data-label); flex-shrink: 0; font-size: 12px; font-weight: 400; color: #6b7280; }
+  table.rtable td::before { content: attr(data-label); flex-shrink: 0; font-size: 11px; font-weight: 400; color: #6b7280; }
   table.rtable td[data-label=""]::before { display: none; }
   table.rtable td:first-child { font-weight: 600; color: #111827; }
   table.rtable td:empty { display: none; }
+  table.rtable td[data-num] { white-space: nowrap !important; }
+  table.rtable td[data-num]::before { white-space: normal; flex-shrink: 1; min-width: 0; }
 }
 
 @layer components {
@@ -304,4 +309,21 @@
 .ai-scan .ai-bar { animation: ai-line 1.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
   .ai-btn, .ai-btn .ai-star, .ai-scan::after, .ai-scan .ai-bar { animation: none; }
+}
+
+/* Hide a scroll bar but keep scrolling (swipe rows on phones) */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* Phones: a list page's summary tiles become one swipeable row, so the list starts on the first screen */
+@media (max-width: 639px) {
+  .tile-row {
+    display: flex !important;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+  .tile-row::-webkit-scrollbar { display: none; }
+  .tile-row > * { flex: 0 0 72%; max-width: 15rem; scroll-snap-align: start; }
 }

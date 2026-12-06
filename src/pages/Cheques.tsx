@@ -44,7 +44,7 @@ const Cheques: React.FC = () => {
           subtitle="الشيك يسدد الفاتورة عند استلامه، ولا يدخل البنك إلا عند صرفه. لو ارتد تُلغى دفعاته وترجع الفواتير مستحقة."
         />
 
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="tile-row grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Tile index={0} icon={ArrowDownLeft} sub="من العملاء، تنتظر الصرف" label="شيكات لنا لم تُصرف" value={formatCurrency(data?.pending.incoming ?? 0)} tone="good" />
           <Tile index={1} icon={ArrowUpRight} sub="للموردين، تنتظر الصرف" label="شيكات علينا لم تُصرف" value={formatCurrency(data?.pending.outgoing ?? 0)} tone="warn" />
         </div>

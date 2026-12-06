@@ -320,7 +320,7 @@ const UserManagement: React.FC = () => {
           </PermissionGuard>
         </PageHeader>
 
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+        <div className="tile-row grid grid-cols-2 gap-3 lg:grid-cols-3">
           <Tile index={0} icon={UserCheck} label="إجمالي المستخدمين" value={totalUsers} />
           <Tile index={1} icon={UserCheck} tone="good" label="المستخدمون النشطون" value={activeUsers} />
           <Tile index={2} icon={UserX} tone={totalUsers - activeUsers > 0 ? "bad" : "default"} label="المستخدمون غير النشطين" value={totalUsers - activeUsers} />

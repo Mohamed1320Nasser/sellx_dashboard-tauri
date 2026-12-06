@@ -531,7 +531,7 @@ const QuoteForm: React.FC<Props> = ({
                       key={c.days}
                       type="button"
                       onClick={() => set({ validUntil: isoDateIn(c.days) })}
-                      className={`rounded-full border px-2.5 py-0.5 text-xs ${
+                      className={`rounded-full border px-3 py-1.5 text-xs sm:px-2.5 sm:py-0.5 ${
                         form.validUntil === isoDateIn(c.days)
                           ? "border-primary-500 bg-primary-50 text-primary-700"
                           : "border-gray-300 text-gray-600 hover:bg-gray-50"
@@ -543,7 +543,7 @@ const QuoteForm: React.FC<Props> = ({
                   <button
                     type="button"
                     onClick={() => set({ validUntil: "" })}
-                    className={`rounded-full border px-2.5 py-0.5 text-xs ${!form.validUntil ? "border-primary-500 bg-primary-50 text-primary-700" : "border-gray-300 text-gray-600 hover:bg-gray-50"}`}
+                    className={`rounded-full border px-3 py-1.5 text-xs sm:px-2.5 sm:py-0.5 ${!form.validUntil ? "border-primary-500 bg-primary-50 text-primary-700" : "border-gray-300 text-gray-600 hover:bg-gray-50"}`}
                   >
                     بدون مدة
                   </button>

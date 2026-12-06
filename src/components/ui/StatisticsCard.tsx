@@ -48,7 +48,9 @@ const StatisticsCard: React.FC<StatisticsCardProps> = ({ icon, title, value, col
               <bdi dir="ltr">{Math.round(Math.abs(growth.value) * 10) / 10}%</bdi>
             )}
           </span>{' '}
-          {growth.label || 'عن الـ 30 يوم السابقة'}
+          {/* phones: a short word, so the comparison isn't cut off in a half-width tile */}
+          <span className="max-sm:hidden">{growth.label || 'عن الـ 30 يوم السابقة'}</span>
+          <span className="sm:hidden">عن السابقة</span>
         </>
       )
     ) : null;

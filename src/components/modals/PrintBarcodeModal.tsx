@@ -66,7 +66,7 @@ export function PrintBarcodeModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center" dir="rtl">
+    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center" dir="rtl">
       {/* Overlay */}
       <div
         className="absolute inset-0 bg-black bg-opacity-50"
@@ -74,7 +74,7 @@ export function PrintBarcodeModal({
       />
 
       {/* Modal */}
-      <div ref={panelRef} role="dialog" aria-modal="true" tabIndex={-1} className="relative mx-4 w-full max-w-sm rounded-2xl bg-white p-4 shadow-xl outline-none">
+      <div ref={panelRef} role="dialog" aria-modal="true" tabIndex={-1} className="relative w-full max-w-sm rounded-t-2xl bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-xl outline-none sm:mx-4 sm:rounded-2xl sm:pb-4">
         {/* Header */}
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-bold text-gray-900">طباعة باركود</h2>
@@ -125,7 +125,7 @@ export function PrintBarcodeModal({
               max="100"
               value={quantity}
               onChange={handleQuantityChange}
-              className="flex-1 text-center text-xl font-bold border-2 border-gray-300 rounded-lg py-1 focus:outline-none focus:border-primary-500"
+              className="min-w-0 flex-1 text-center text-xl font-bold border-2 border-gray-300 rounded-lg py-1 focus:outline-none focus:border-primary-500"
             />
 
             <button

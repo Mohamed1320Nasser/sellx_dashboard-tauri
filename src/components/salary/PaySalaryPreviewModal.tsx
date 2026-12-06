@@ -134,10 +134,10 @@ export const PaySalaryPreviewModal: React.FC<PaySalaryPreviewModalProps> = ({
   if (!isOpen || !salary) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={e => e.target === e.currentTarget && onClose()}>
-      <div ref={panelRef} role="dialog" aria-modal="true" tabIndex={-1} className="w-full max-w-4xl max-h-[90vh] overflow-hidden rounded-2xl bg-white shadow-xl outline-none">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4" onClick={e => e.target === e.currentTarget && onClose()}>
+      <div ref={panelRef} role="dialog" aria-modal="true" tabIndex={-1} className="w-full max-w-4xl max-h-[92vh] overflow-hidden rounded-t-2xl bg-white shadow-xl outline-none sm:max-h-[90vh] sm:rounded-2xl">
         {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b">
+        <div className="flex items-center justify-between border-b p-4 sm:p-6">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 bg-gradient-to-br from-green-500 to-green-600 rounded-lg flex items-center justify-center">
               <Wallet className="w-6 h-6 text-white" />
@@ -160,7 +160,7 @@ export const PaySalaryPreviewModal: React.FC<PaySalaryPreviewModalProps> = ({
         </div>
 
         {/* Content */}
-        <div className="p-6 overflow-y-auto max-h-[calc(90vh-180px)]">
+        <div className="max-h-[calc(92vh-150px)] overflow-y-auto p-4 sm:max-h-[calc(90vh-180px)] sm:p-6">
           {!showPreview ? (
             <div className="space-y-6">
               {/* Period Selection */}
@@ -391,7 +391,7 @@ export const PaySalaryPreviewModal: React.FC<PaySalaryPreviewModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-end gap-3 p-6 border-t bg-gray-50">
+        <div className="flex items-center justify-end gap-3 border-t bg-gray-50 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-6">
           {!showPreview ? (
             <>
               <Button variant="ghost" onClick={onClose}>

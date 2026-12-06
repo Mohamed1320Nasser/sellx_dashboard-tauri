@@ -252,7 +252,7 @@ const Salaries: React.FC = () => {
           </PermissionGuard>
         </PageHeader>
 
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+        <div className="tile-row grid grid-cols-2 gap-3 lg:grid-cols-3">
           <Tile index={0} icon={Users} label="إجمالي الموظفين" value={totalSalaries} />
           <Tile index={1} icon={Wallet} tone="good" label="مدفوع هذا الشهر" value={paidThisMonth} sub={formatCurrency(totalPaidAmount)} />
           <Tile index={2} icon={TrendingUp} tone={unpaidCount > 0 ? "warn" : "default"} label="غير مدفوع" value={unpaidCount} />

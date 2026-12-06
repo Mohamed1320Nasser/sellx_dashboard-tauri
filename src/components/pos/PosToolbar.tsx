@@ -34,7 +34,11 @@ interface Props {
   onCancel: () => void;
 }
 
-/** The POS top row: back, warehouse, scan box, shortcuts, printing, confirm toggle, cancel */
+/**
+ * The POS top row: back, warehouse, scan box, shortcuts, printing, confirm toggle, cancel.
+ * Phones show only the warehouse choice: back/cancel are the header and bottom menu, and the
+ * product search box also takes barcodes (one box instead of two, and no keyboard popping up after each tap).
+ */
 const PosToolbar: React.FC<Props> = ({
   onBack,
   warehouseId,
@@ -50,18 +54,18 @@ const PosToolbar: React.FC<Props> = ({
   onCancel,
 }) => (
   <div className="flex flex-wrap items-center gap-2 md:flex-nowrap">
-    <Button variant="ghost" onClick={onBack} title="العودة إلى المبيعات" aria-label="العودة إلى المبيعات" className="flex-shrink-0 px-2 text-gray-600 hover:text-gray-900">
+    <Button variant="ghost" onClick={onBack} title="العودة إلى المبيعات" aria-label="العودة إلى المبيعات" className="flex-shrink-0 px-2 text-gray-600 hover:text-gray-900 max-md:hidden">
       <ArrowRight className="h-5 w-5" />
     </Button>
     <h1 className="hidden flex-shrink-0 text-lg font-bold text-gray-900 xl:block">بيع جديد</h1>
     <WarehousePicker compact value={warehouseId} onChange={onWarehouse} label="البيع من مخزن" className="flex-shrink-0 max-md:min-w-0 max-md:flex-1 sm:w-56" />
-    <form onSubmit={onBarcodeSubmit} className="flex min-w-0 flex-1 gap-2 max-md:order-last max-md:basis-full">
+    <form onSubmit={onBarcodeSubmit} className="flex min-w-0 flex-1 gap-2 max-md:hidden">
       <input
         ref={barcodeRef}
         type="text"
         value={barcode}
         onChange={(e) => onBarcode(e.target.value)}
-        placeholder="امسح الباركود أو اكتبه ثم Enter (F2)"
+        placeholder="امسح الباركود أو اكتبه ثم Enter"
         aria-label="الباركود"
         className="min-w-0 flex-1 rounded-lg border border-gray-300 px-4 py-2 text-right text-base focus:border-primary-500 focus:ring-2 focus:ring-primary-500"
         autoFocus
@@ -100,9 +104,9 @@ const PosToolbar: React.FC<Props> = ({
       <input type="checkbox" checked={confirmBeforeSave} onChange={(e) => onConfirmBeforeSave(e.target.checked)} />
       تأكيد قبل الحفظ
     </label>
-    <Button onClick={onCancel} variant="outline" aria-label="إلغاء الفاتورة" className="flex-shrink-0 text-gray-600 hover:text-gray-900 max-md:px-2.5">
-      <X className="h-4 w-4 md:ml-1" />
-      <span className="max-md:hidden">إلغاء</span>
+    <Button onClick={onCancel} variant="outline" aria-label="إلغاء الفاتورة" className="flex-shrink-0 text-gray-600 hover:text-gray-900 max-md:hidden">
+      <X className="ml-1 h-4 w-4" />
+      <span>إلغاء</span>
     </Button>
   </div>
 );

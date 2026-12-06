@@ -233,7 +233,7 @@ const ProductPerformanceChart: React.FC<ProductPerformanceChartProps> = ({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+      <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
         <div className="bg-gray-50 rounded-lg p-4">
           <p className="text-sm text-gray-600">إجمالي المنتجات</p>
           <p className="text-2xl font-bold text-gray-900">

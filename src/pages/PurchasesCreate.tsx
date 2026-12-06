@@ -719,7 +719,7 @@ const PurchasesCreate: React.FC = () => {
             </Button>
             <div>
               <h1 className="text-2xl font-bold text-gray-900">فاتورة شراء جديدة</h1>
-              <p className="text-sm text-gray-500">F6 الباركود · F7 حفظ · تُحفظ مسودة تلقائياً</p>
+              <p className="text-sm text-gray-500"><span className="max-md:hidden">F6 الباركود · F7 حفظ · </span>تُحفظ مسودة تلقائياً</p>
             </div>
           </div>
           {aiOn(aiStatus, "invoice_read") && <AiButton onClick={() => setAiOpen(true)}>قراءة فاتورة المورد</AiButton>}
@@ -802,7 +802,7 @@ const PurchasesCreate: React.FC = () => {
                         key={d}
                         type="button"
                         onClick={() => setDueInDays(d)}
-                        className="rounded-md border border-gray-200 px-2 py-0.5 text-xs text-gray-600 hover:bg-gray-50"
+                        className="rounded-md border border-gray-200 px-3 py-1.5 text-xs text-gray-600 hover:bg-gray-50 sm:px-2 sm:py-0.5"
                       >
                         بعد {d} يوم
                       </button>
@@ -1297,7 +1297,7 @@ const PurchasesCreate: React.FC = () => {
                         value={paidAmount}
                         onChange={e => setPaidAmount(e.target.value)}
                         aria-label="المبلغ المدفوع"
-                        className={`no-spin flex-1 rounded-lg border px-3 py-2 ${paidTooMuch ? "border-danger-400" : "border-gray-300"}`}
+                        className={`no-spin min-w-0 flex-1 rounded-lg border px-3 py-2 ${paidTooMuch ? "border-danger-400" : "border-gray-300"}`}
                       />
                       <Button type="button" variant="outline" size="sm" onClick={() => setPaidAmount(String(totalAmount))}>
                         كامل

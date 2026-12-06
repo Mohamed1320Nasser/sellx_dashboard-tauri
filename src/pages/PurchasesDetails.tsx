@@ -17,6 +17,7 @@ import { formatTableDate } from '../utils/dateUtils';
 import toast from 'react-hot-toast';
 import { printReceipt } from '@/services/printService';
 import { formatQty, unitOf } from '../utils/quantity';
+import { loadErrorText } from '../utils/loadErrorText';
 // import type { Purchase } from '../types';
 
 const paymentMethodLabel = (method?: string | null) =>
@@ -239,12 +240,8 @@ const PurchasesDetails: React.FC = () => {
             <ShoppingCart className="w-16 h-16 text-red-400 mx-auto mb-4" />
             <h2 className="text-xl font-semibold text-gray-900 mb-2">خطأ في تحميل عملية الشراء</h2>
             <p className="text-gray-600 mb-4">
-              {error?.message || 'حدث خطأ أثناء تحميل بيانات عملية الشراء'}
+              {loadErrorText(error, 'فاتورة الشراء')}
             </p>
-            <div className="text-sm text-gray-500 mb-4">
-              <p>معرف عملية الشراء: {id}</p>
-              <p>معرف الشركة: {companyId}</p>
-            </div>
             <Button onClick={handleBack}>
               العودة إلى قائمة المشتريات
             </Button>

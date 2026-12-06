@@ -175,7 +175,7 @@ const Login: React.FC = () => {
                             />
                             <button
                                 type="button"
-                                className="absolute left-3 top-9 flex items-center text-gray-400 hover:text-gray-600"
+                                className="absolute left-1 top-6 flex h-10 w-10 items-center justify-center rounded-md text-gray-400 hover:text-gray-600"
                                 onClick={() => setShowPassword(!showPassword)}
                                 aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
                                 aria-pressed={showPassword}

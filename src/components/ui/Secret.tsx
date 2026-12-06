@@ -42,7 +42,7 @@ export const RevealButton: React.FC<{ shown: boolean; onToggle: () => void; what
       className={`-m-1 inline-flex items-center gap-1 rounded-md p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-800 ${className}`}
     >
       <Icon className="h-4 w-4" />
-      {withText && <span className="text-xs font-medium">{label}</span>}
+      {withText && <span className="whitespace-nowrap text-xs font-medium">{label}</span>}
     </button>
   );
 };

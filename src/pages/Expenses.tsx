@@ -207,7 +207,7 @@ const Expenses: React.FC = () => {
           </PermissionGuard>
         </PageHeader>
 
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+        <div className="tile-row grid grid-cols-2 gap-3 lg:grid-cols-3">
           <Tile index={0} icon={Receipt} label="عدد المصروفات" value={totalExpenses} sub={filtered ? "حسب البحث والفلاتر" : "كل الفترات"} />
           <Tile index={1} icon={DollarSign} iconTone="bad" label="إجمالي المبالغ" value={formatCurrency(totalAmount)} sub={filtered ? "حسب البحث والفلاتر" : "كل الفترات"} />
           <Tile index={2} icon={Calendar} label="مصروفات هذا الشهر" value={formatCurrency(monthSummary?.data?.totalAmount ?? 0)} sub={`${monthSummary?.data?.totalCount ?? 0} مصروف منذ أول الشهر`} />

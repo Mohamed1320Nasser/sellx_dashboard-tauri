@@ -240,7 +240,7 @@ const DateRangeFilter: React.FC<DateRangeFilterProps> = ({
 
       {/* Dropdown Panel */}
       {isOpen && (
-        <div className="absolute top-full left-0 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg z-50 overflow-hidden w-[400px] max-w-[calc(100vw-4rem)] sm:max-w-[calc(100vw-6rem)] lg:max-w-[calc(100vw-8rem)]">
+        <div className="absolute top-full left-0 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg z-50 overflow-hidden w-[400px] max-w-[calc(100vw-2rem)] sm:max-w-[calc(100vw-6rem)] lg:max-w-[calc(100vw-8rem)]">
           {/* Header */}
           <div className="px-4 py-3 bg-primary-50 border-b border-gray-100">
             <div className="flex items-center justify-between">

@@ -19,6 +19,7 @@ import { useUpdateSale } from '../hooks/api/useSales';
 import { formatQty, packView, unitOf } from '../utils/quantity';
 import { SALE_METHOD_LABELS } from '../utils/paymentMethods';
 import { Masked, RevealButton, useReveal } from '../components/ui/Secret';
+import { loadErrorText } from '../utils/loadErrorText';
 
 const SalesDetails: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -139,12 +140,8 @@ const SalesDetails: React.FC = () => {
             <Receipt className="w-16 h-16 text-red-400 mx-auto mb-4" />
             <h2 className="text-xl font-semibold text-gray-900 mb-2">خطأ في تحميل الفاتورة</h2>
             <p className="text-gray-600 mb-4">
-              {error?.message || 'حدث خطأ أثناء تحميل بيانات الفاتورة'}
+              {loadErrorText(error, 'الفاتورة')}
             </p>
-            <div className="text-sm text-gray-500 mb-4">
-              <p>معرف الفاتورة: {id}</p>
-              <p>معرف الشركة: {companyId}</p>
-            </div>
             <Button onClick={handleBack}>
               العودة إلى قائمة المبيعات
             </Button>
@@ -213,10 +210,10 @@ const SalesDetails: React.FC = () => {
               className="flex shrink-0 items-center gap-2 text-gray-600 hover:text-gray-900"
             >
               <ArrowLeft className="w-4 h-4" />
-              <span>العودة</span>
+              <span className="max-sm:hidden">العودة</span>
             </Button>
             <div className="min-w-0">
-              <h1 className="text-2xl font-bold text-gray-900">
+              <h1 className="text-xl font-bold text-gray-900 sm:text-2xl">
                 فاتورة{" "}
                 <span className="whitespace-nowrap font-mono" dir="ltr">{sale.receiptNumber}</span>
               </h1>
@@ -249,10 +246,10 @@ const SalesDetails: React.FC = () => {
                   <div className="p-2 bg-blue-100 rounded-lg">
                     <Receipt className="w-5 h-5 text-blue-600" />
                   </div>
-                  <h3 className="text-lg font-semibold text-gray-900 mr-3">معلومات الفاتورة</h3>
+                  <h3 className="mr-3 whitespace-nowrap text-base font-semibold text-gray-900 sm:text-lg">معلومات الفاتورة</h3>
                 </div>
 
-                <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
+                <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:gap-x-6 sm:gap-y-4">
                   <div>
                     <label className="mb-0.5 block text-xs font-medium text-gray-500">رقم الفاتورة</label>
                     <div className="text-sm font-medium text-gray-900">
@@ -510,7 +507,7 @@ const SalesDetails: React.FC = () => {
                 <div className="p-2 bg-purple-100 rounded-lg">
                   <Package className="w-5 h-5 text-purple-600" />
                 </div>
-                <h3 className="text-lg font-semibold text-gray-900 mr-3">منتجات الفاتورة</h3>
+                <h3 className="mr-3 whitespace-nowrap text-base font-semibold text-gray-900 sm:text-lg">منتجات الفاتورة</h3>
                 {sale.items?.some((item: any) => item.costPrice !== undefined && item.costPrice !== null) && (
                   <RevealButton shown={showProfit} onToggle={toggleProfit} what="التكلفة والربح" withText className="mr-auto px-2" />
                 )}

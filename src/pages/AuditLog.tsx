@@ -297,7 +297,7 @@ const AuditLog: React.FC = () => {
             {changeRows.length > 0 && (
               <div>
                 <h3 className="mb-2 font-semibold text-gray-900">قبل ← بعد</h3>
-                <table className="w-full overflow-hidden rounded-lg border border-gray-200">
+                <table className="w-full table-fixed overflow-hidden rounded-lg border border-gray-200 [&_td]:break-words">
                   <thead className="bg-gray-50 text-xs text-gray-600">
                     <tr><th className="p-2 text-right">الحقل</th><th className="p-2 text-right">قبل</th><th className="p-2 text-right">بعد</th></tr>
                   </thead>

@@ -14,6 +14,10 @@ function label(root: ParentNode) {
       Array.from((tr as HTMLTableRowElement).cells).forEach((td) => {
         const text = td.colSpan > 1 ? '' : heads[col] ?? '';
         if (td.getAttribute('data-label') !== text) td.setAttribute('data-label', text);
+        // short values with a number (amounts, quantities, dates) stay on one line; the label wraps instead
+        const value = (td.textContent || '').trim();
+        const num = value.length > 0 && value.length <= 20 && /\d/.test(value);
+        if (num !== td.hasAttribute('data-num')) td.toggleAttribute('data-num', num);
         col += td.colSpan || 1;
       });
     });

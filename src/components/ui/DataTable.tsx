@@ -3,6 +3,17 @@ import { Search, ChevronLeft, ChevronRight, Edit, Trash2, Eye, MoreVertical, Fil
 import { useNavigate } from 'react-router-dom';
 import { DateRangeFilter, DateRange } from '../filters';
 
+/** true for a cell that shows nothing useful: null, "", "—", "-" (also as the only child of an element) */
+const isBlankCell = (v: unknown): boolean => {
+    if (v === null || v === undefined || v === false) return true;
+    if (typeof v === 'string') return ['', '—', '-', '–'].includes(v.trim());
+    if (React.isValidElement(v)) {
+        const ch = (v.props as { children?: unknown }).children;
+        return typeof ch === 'string' && ['', '—', '-', '–'].includes(ch.trim());
+    }
+    return false;
+};
+
 export interface Column<T> {
     key: string;
     label: string;
@@ -129,7 +140,7 @@ const FilterSelectDropdown: React.FC<FilterSelectDropdownProps> = ({
                 type="button"
                 onClick={() => setIsOpen(!isOpen)}
                 className={`
-                    flex items-center justify-between gap-2 min-w-[180px] px-4 py-2.5
+                    flex items-center justify-between gap-2 min-w-[180px] max-md:w-full max-md:min-w-0 px-4 py-2.5
                     bg-white border rounded-xl text-sm font-medium
                     transition-all duration-200 ease-in-out
                     hover:border-gray-400 hover:shadow-sm
@@ -585,7 +596,7 @@ function DataTable<T extends { id?: string | number }>({
                                 {activeFilters > 0 && <span className="rounded-full bg-primary-600 px-1.5 text-[11px] leading-5 text-white">{activeFilters}</span>}
                             </button>
                         )}
-                        <div className={`${showFilters ? 'grid' : 'hidden'} w-full grid-cols-1 gap-2 md:contents [&>div>*]:max-md:w-full`}>
+                        <div className={`${showFilters ? 'grid' : 'hidden'} w-full grid-cols-2 gap-2 md:contents [&>div>*]:max-md:w-full`}>
                         {/* Filters */}
                         {filters.length > 0 && filters.map((filter) => (
                             <div key={filter.key} className="flex items-center">
@@ -598,7 +609,7 @@ function DataTable<T extends { id?: string | number }>({
                                     />
                                 )}
                                 {filter.type === 'checkbox' && (
-                                    <label className={`flex items-center gap-2 px-4 py-2.5 border rounded-xl cursor-pointer transition-all duration-200 text-sm ${
+                                    <label className={`flex items-center gap-2 max-md:w-full max-md:px-3 px-4 py-2.5 border rounded-xl cursor-pointer transition-all duration-200 text-sm ${
                                         filter.value ? 'border-primary-500 bg-primary-50 text-primary-700 shadow-sm' : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50 hover:border-gray-400'
                                     }`}>
                                         <input
@@ -615,7 +626,7 @@ function DataTable<T extends { id?: string | number }>({
 
                         {/* Date Range Filter */}
                         {dateRangeFilter && (
-                            <div className="flex items-center">
+                            <div className="flex items-center max-md:col-span-2">
                                 <DateRangeFilter
                                     value={dateRangeFilter.value}
                                     onChange={dateRangeFilter.onChange}
@@ -669,11 +680,13 @@ function DataTable<T extends { id?: string | number }>({
                         const rest = columns.filter((c) => c !== titleCol && c.mobile !== 'hide');
                         const cell = (c: Column<T>) => (c.render ? c.render(item) : (item as any)[c.key]);
                         const rowSelected = item.id !== undefined && selectedSet.has(item.id);
+                        // empty fields ("—", blank) are left out on phones: they only make the card taller
+                        const filled = rest.map((c) => [c, cell(c)] as const).filter(([, v]) => !isBlankCell(v));
                         return (
                             <div
                                 key={item.id || rowIndex}
                                 onClick={rowHref ? (e) => openRow(e, item) : undefined}
-                                className={`px-4 py-3 ${rowHref ? 'cursor-pointer active:bg-gray-50' : ''} ${rowSelected ? 'bg-primary-50/60' : ''}`}
+                                className={`px-4 py-2.5 ${rowHref ? 'cursor-pointer active:bg-gray-50' : ''} ${rowSelected ? 'bg-primary-50/60' : ''}`}
                             >
                                 <div className="flex items-start gap-2">
                                     {selectable && (
@@ -689,12 +702,12 @@ function DataTable<T extends { id?: string | number }>({
                                     <div className="min-w-0 flex-1 text-sm font-semibold text-gray-900">{cell(titleCol)}</div>
                                     {actions.length > 0 && <ActionsDropdown actions={actions} item={item} loading={loading} />}
                                 </div>
-                                {rest.length > 0 && (
-                                    <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2">
-                                        {rest.map((c) => (
-                                            <div key={c.key} className="min-w-0">
-                                                <dt className="text-[11px] text-gray-500">{c.label}</dt>
-                                                <dd className="min-w-0 break-words text-sm text-gray-900">{cell(c)}</dd>
+                                {filled.length > 0 && (
+                                    <dl className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-1">
+                                        {filled.map(([c, v]) => (
+                                            <div key={c.key} className="flex min-w-0 items-baseline gap-1.5">
+                                                <dt className="shrink-0 text-[11px] text-gray-500">{c.label}</dt>
+                                                <dd className="min-w-0 break-words text-[13px] text-gray-900">{v}</dd>
                                             </div>
                                         ))}
                                     </dl>

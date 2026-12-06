@@ -10,6 +10,8 @@ interface Props {
   searchRef: React.RefObject<HTMLInputElement | null>;
   search: string;
   onSearch: (v: string) => void;
+  /** Enter in the search box (it sits inside the checkout form, so Enter must not submit the sale) */
+  onSearchEnter?: (v: string) => void;
   options: { value: string; product: any }[];
   selectedQty: (productId: number) => number;
   priceOf: (productId: number, fallback: number) => number;
@@ -24,7 +26,7 @@ const chip = (on: boolean) =>
   `whitespace-nowrap rounded-lg px-4 py-2 text-sm font-medium transition-all ${on ? "bg-primary-600 text-white" : "border border-gray-200 bg-white text-gray-600 hover:bg-gray-100"}`;
 
 /** The POS product panel: category chips, search, and the product cards (loads more on scroll) */
-const PosProductGrid: React.FC<Props> = ({ categories, category, onCategory, searchRef, search, onSearch, options, selectedQty, priceOf, multiWarehouse, onAdd, sentinelRef, loadingMore, className = "" }) => (
+const PosProductGrid: React.FC<Props> = ({ categories, category, onCategory, searchRef, search, onSearch, onSearchEnter, options, selectedQty, priceOf, multiWarehouse, onAdd, sentinelRef, loadingMore, className = "" }) => (
   <div className={`flex min-h-0 flex-col overflow-hidden rounded-lg border border-gray-200 bg-white lg:col-span-6 xl:col-span-4 2xl:col-span-5 ${className}`}>
     <div className="flex-shrink-0 border-b border-gray-200 bg-gray-50 p-2">
       <div className="scrollbar-thin flex gap-2 overflow-x-auto">
@@ -45,11 +47,17 @@ const PosProductGrid: React.FC<Props> = ({ categories, category, onCategory, sea
         <input
           type="text"
           ref={searchRef}
-          placeholder="البحث عن منتج... (F3)"
+          placeholder="ابحث بالاسم أو الباركود"
           aria-label="البحث عن منتج"
           value={search}
           onChange={(e) => onSearch(e.target.value)}
-          className="w-full rounded-lg border border-gray-200 py-2 pl-4 pr-10 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-500"
+          onKeyDown={(e) => {
+            if (e.key !== "Enter") return;
+            e.preventDefault();
+            onSearchEnter?.(search);
+          }}
+          enterKeyHint="search"
+          className="w-full rounded-lg border border-gray-200 py-2 pl-4 pr-10 text-base sm:text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-500"
         />
       </div>
     </div>

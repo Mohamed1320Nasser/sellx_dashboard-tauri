@@ -254,7 +254,7 @@ const StatementView: React.FC<{ kind: StatementKind; id: number }> = ({ kind, id
 
         {/* Totals of the period */}
         {summary && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
             <StatsCard
               title={isClient ? 'المبيعات' : 'المشتريات'}
               value={formatCurrency(isClient ? summary.totalSales : summary.totalPurchases)}

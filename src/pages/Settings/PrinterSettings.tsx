@@ -128,7 +128,7 @@ export default function PrinterSettings() {
               )}
               <button
                 onClick={handleReset}
-                className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 flex items-center gap-2 transition-colors"
+                className="flex items-center gap-2 whitespace-nowrap rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 sm:px-4"
               >
                 <RotateCcw className="w-4 h-4" />
                 استعادة الافتراضي
@@ -137,7 +137,7 @@ export default function PrinterSettings() {
                 onClick={handleSave}
                 disabled={isSaving}
                 className={`
-                  px-6 py-2 text-sm font-medium text-white rounded-lg flex items-center gap-2 transition-all
+                  flex items-center gap-2 whitespace-nowrap rounded-lg px-4 py-2 text-sm font-medium text-white transition-all sm:px-6
                   ${isSaving
                     ? 'bg-gray-400 cursor-not-allowed'
                     : saveSuccess

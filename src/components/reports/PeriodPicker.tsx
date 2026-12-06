@@ -5,7 +5,7 @@ import { PRESET_LABELS, type Period } from './usePeriod';
 
 /** the quick choices, for the page header */
 export const PeriodChoices: React.FC<{ period: Period }> = ({ period }) => (
-  <div role="radiogroup" aria-label="الفترة" className="flex h-9 overflow-hidden rounded-lg border border-gray-200 bg-white text-sm font-medium">
+  <div role="radiogroup" aria-label="الفترة" className="no-scrollbar flex h-9 min-w-0 max-w-full overflow-x-auto rounded-lg border border-gray-200 bg-white text-sm font-medium">
     {period.presets.map((p, i) => (
       <button
         key={p}
@@ -13,7 +13,7 @@ export const PeriodChoices: React.FC<{ period: Period }> = ({ period }) => (
         role="radio"
         aria-checked={period.preset === p}
         onClick={() => period.choose(p)}
-        className={`whitespace-nowrap px-2.5 sm:px-3 ${i > 0 ? 'border-r border-gray-200' : ''} ${
+        className={`shrink-0 whitespace-nowrap px-2.5 sm:px-3 ${i > 0 ? 'border-r border-gray-200' : ''} ${
           period.preset === p ? 'bg-primary-600 text-white' : 'text-gray-600 hover:bg-gray-50'
         }`}
       >

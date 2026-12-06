@@ -265,7 +265,7 @@ const ExpenseCategories: React.FC = () => {
           </div>
         </PageHeader>
 
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="tile-row grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Tile index={0} icon={Receipt} label="إجمالي التصنيفات" value={totalCategories} />
           <Tile index={1} icon={Power} tone="good" label="التصنيفات النشطة" value={activeCategories} />
         </div>

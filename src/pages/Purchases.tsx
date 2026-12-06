@@ -147,7 +147,7 @@ const Purchases: React.FC = () => {
           </PermissionGuard>
         </PageHeader>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="tile-row grid grid-cols-1 gap-3 sm:grid-cols-3">
           <StatTile index={0} icon={ShoppingCart} label="إجمالي المشتريات" value={formatNumber(totalPurchases)} sub="فاتورة شراء" />
           <StatTile index={1} icon={Receipt} label="إجمالي المبلغ" value={formatCurrency(totalAmount)} sub="قيمة كل الفواتير" />
           <StatTile

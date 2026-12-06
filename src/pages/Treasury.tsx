@@ -74,7 +74,8 @@ const Treasury: React.FC = () => {
     <>
       <div className="space-y-5" dir="rtl">
         <PageHeader title="الخزينة والحسابات" subtitle="فلوس المحل في الخزن والبنوك والمحافظ. نقدية الوردية المفتوحة تبقى في الدرج وتدخل الخزنة عند إغلاقها.">
-          <div className="flex flex-wrap gap-2">
+          {/* phones: the four actions as an even 2×2 block */}
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap [&>*]:justify-center">
             {isOwner && (
               <>
                 <HeaderAction icon={Plus} label="حساب جديد" onClick={() => setForm("new")} />

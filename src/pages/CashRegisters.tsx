@@ -232,7 +232,7 @@ const CashRegisters: React.FC = () => {
           )}
         </PageHeader>
 
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+        <div className="tile-row grid grid-cols-2 gap-3 lg:grid-cols-3">
           <Tile index={0} icon={DollarSign} label="إجمالي الصناديق" value={totalRegisters} />
           <Tile index={1} icon={CheckCircle} tone="good" label="الصناديق النشطة" value={activeRegisters} />
           <Tile index={2} icon={Clock} label="الورديات المفتوحة" value={openShifts} />

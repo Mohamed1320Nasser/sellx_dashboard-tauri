@@ -96,7 +96,7 @@ const SaleConfirmModal: React.FC<Props> = ({ isOpen, onClose, summary: s, skipNe
       <p className="text-center text-gray-600">هل أنت متأكد من إتمام عملية البيع؟</p>
       <label className="flex items-center justify-center gap-2 text-sm text-gray-500">
         <input type="checkbox" checked={skipNextTime} onChange={(e) => onSkipNextTime(e.target.checked)} />
-        لا تسألني مرة أخرى (الحفظ مباشرة — اختصار Ctrl+Enter)
+        لا تسألني مرة أخرى (الحفظ مباشرة<span className="max-md:hidden"> — اختصار Ctrl+Enter</span>)
       </label>
 
       <div className="flex justify-end gap-3 pt-2">

@@ -24,7 +24,8 @@ export const TabPanel: React.FC<TabPanelProps> = ({
     <div className="w-full">
       {/* Tab Headers */}
       <div className="border-b border-gray-200 bg-white">
-        <nav className="flex space-x-4 space-x-reverse px-6" aria-label="Tabs">
+        {/* phones: the tabs scroll sideways instead of being cut off */}
+        <nav className="no-scrollbar flex gap-1 overflow-x-auto px-2 sm:gap-4 sm:px-6" aria-label="Tabs">
           {tabs.map((tab) => {
             const isActive = activeTab === tab.id;
             const Icon = tab.icon;
@@ -34,7 +35,7 @@ export const TabPanel: React.FC<TabPanelProps> = ({
                 key={tab.id}
                 onClick={() => onTabChange(tab.id)}
                 className={`
-                  flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 transition-all
+                  flex shrink-0 items-center gap-2 whitespace-nowrap px-3 py-3 text-sm font-medium border-b-2 transition-all sm:px-4
                   ${
                     isActive
                       ? 'border-primary-600 text-primary-700 bg-primary-50'
@@ -65,7 +66,7 @@ export const TabPanel: React.FC<TabPanelProps> = ({
       </div>
 
       {/* Tab Content */}
-      <div className="p-6 bg-gray-50">
+      <div className="bg-gray-50 p-3 sm:p-6">
         {children}
       </div>
     </div>

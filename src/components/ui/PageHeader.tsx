@@ -19,7 +19,7 @@ const PageHeader: React.FC<PageHeaderProps> = ({ title, subtitle, icon: Icon, ch
       </h1>
       {subtitle && <p className="mt-1 text-sm text-gray-600 max-sm:line-clamp-2">{subtitle}</p>}
     </div>
-    {children && <div className="flex flex-shrink-0 flex-wrap items-center gap-2">{children}</div>}
+    {children && <div className="flex min-w-0 max-w-full flex-shrink-0 flex-wrap items-center gap-2 [&>*]:min-w-0 [&>*]:max-w-full">{children}</div>}
   </div>
 );
 
