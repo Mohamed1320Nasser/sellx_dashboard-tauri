@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useForm } from 'react-hook-form';
+import BrandMark from '../components/ui/BrandMark';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useNavigate } from 'react-router-dom';
@@ -73,9 +74,7 @@ const Login: React.FC = () => {
                     {/* Logo */}
                     <div className="mb-12">
                         <div className="flex items-center space-x-4 space-x-reverse mb-4">
-                            <div className="w-16 h-16 bg-white/20 backdrop-blur-sm rounded-2xl flex items-center justify-center shadow-2xl">
-                                <span className="text-white font-bold text-3xl">S</span>
-                            </div>
+                            <BrandMark size={64} className="shadow-2xl rounded-2xl ring-2 ring-white/30" />
                             <div>
                                 <h1 className="text-4xl font-bold">SellX</h1>
                                 <p className="text-primary-100 text-lg">نظام إدارة المبيعات المتكامل</p>
@@ -114,9 +113,7 @@ const Login: React.FC = () => {
                 <div className="max-w-md w-full">
                     {/* Mobile Logo */}
                     <div className="lg:hidden text-center mb-8">
-                        <div className="w-16 h-16 bg-gradient-to-br from-primary-500 to-primary-600 rounded-2xl flex items-center justify-center shadow-xl mx-auto mb-4">
-                            <span className="text-white font-bold text-3xl">S</span>
-                        </div>
+                        <BrandMark size={64} className="mx-auto mb-4 shadow-xl rounded-2xl" />
                         <h1 className="text-3xl font-bold text-gray-900">SellX</h1>
                         <p className="text-gray-600 mt-2">نظام إدارة المبيعات المتكامل</p>
                     </div>

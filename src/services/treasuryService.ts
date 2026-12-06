@@ -20,6 +20,8 @@ export interface TreasuryOverview {
   list: TreasuryAccount[];
   totals: { cash: number; bank: number; wallet: number; all: number };
   cheques: { incoming: { count: number; amount: number }; outgoing: { count: number; amount: number } };
+  /** cash still in open shift drawers: reaches the treasury when each shift closes */
+  drawers?: { count: number; expectedCash: number; list: { id: string; register: string | null; user: string | null; startTime: string; expectedCash: number }[] };
 }
 
 export interface TreasuryEntry {

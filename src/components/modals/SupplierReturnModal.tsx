@@ -170,8 +170,8 @@ export function SupplierReturnModal({ isOpen, onClose, companyId, purchase }: Pr
         )}
 
         {blockedByShift && (
-          <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-            لا توجد وردية مفتوحة لك. المبلغ النقدي يدخل درج الوردية، فافتح وردية أولاً من صفحة الورديات، أو اختر طريقة أخرى.
+          <p className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-800">
+            مفيش وردية مفتوحة لك، فالمبلغ اللي هتستلمه من المورد هيدخل الخزنة الرئيسية مباشرة.
           </p>
         )}
 
@@ -192,7 +192,7 @@ export function SupplierReturnModal({ isOpen, onClose, companyId, purchase }: Pr
           <Button
             className="flex-1"
             onClick={submit}
-            disabled={chosen.length === 0 || refundTooBig || blockedByShift || createReturn.isPending}
+            disabled={chosen.length === 0 || refundTooBig || createReturn.isPending}
           >
             {createReturn.isPending ? "جاري الحفظ..." : "تسجيل المرتجع"}
           </Button>

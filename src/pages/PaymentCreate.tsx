@@ -191,10 +191,6 @@ const PaymentCreate: React.FC = () => {
       toast.error(Object.values(errors)[0]);
       return;
     }
-    if (blockedByShift) {
-      toast.error("افتح وردية أولاً لتسجيل دفعة نقدية");
-      return;
-    }
     save.mutate();
   };
 
@@ -455,16 +451,9 @@ const PaymentCreate: React.FC = () => {
                 })}
               </div>
               {blockedByShift ? (
-                <p className="mt-2 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                <p className="mt-2 flex items-start gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-800">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                  <span>
-                    لا توجد وردية مفتوحة لك. الدفعات النقدية تدخل أو تخرج من درج الوردية، فافتح وردية أولاً
-                    {" "}
-                    <Link to="/shifts" className="font-semibold underline">
-                      من صفحة الورديات
-                    </Link>
-                    ، أو اختر طريقة أخرى.
-                  </span>
+                  <span>مفيش وردية مفتوحة لك، فالمبلغ {kind === "sale" ? "هيدخل" : "هيخرج من"} الخزنة الرئيسية مباشرة.</span>
                 </p>
               ) : (
                 method === "CASH" &&

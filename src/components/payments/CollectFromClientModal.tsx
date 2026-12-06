@@ -226,7 +226,6 @@ const CollectFromClientModal: React.FC<Props> = ({ client, onClose, companyId })
             onSubmit={e => {
               e.preventDefault();
               if (error) return toast.error(error);
-              if (blockedByShift) return toast.error("افتح وردية أولاً لتسجيل دفعة نقدية");
               collect.mutate();
             }}
             noValidate
@@ -305,15 +304,9 @@ const CollectFromClientModal: React.FC<Props> = ({ client, onClose, companyId })
                     })}
                   </div>
                   {blockedByShift && (
-                    <p className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                    <p className="flex items-start gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-800">
                       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                      <span>
-                        لا توجد وردية مفتوحة لك، والنقدية تدخل درج الوردية.{" "}
-                        <Link to="/shifts" onClick={onClose} className="font-semibold underline">
-                          افتح وردية
-                        </Link>{" "}
-                        أو اختر طريقة أخرى.
-                      </span>
+                      <span>مفيش وردية مفتوحة لك، فالمبلغ هيدخل الخزنة الرئيسية مباشرة.</span>
                     </p>
                   )}
 

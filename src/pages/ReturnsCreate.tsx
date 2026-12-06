@@ -248,7 +248,7 @@ const ReturnsCreate: React.FC = () => {
   const approveNow = canApprove && completeNow;
   const needsShift = approveNow && refundAmount > 0 && refundMethod === "CASH";
   const blockedByShift = needsShift && !hasShift && !shift.isLoading;
-  const canSubmit = !!sale && items.length > 0 && !refundTooHigh && !blockedByShift && !createReturnMutation.isPending;
+  const canSubmit = !!sale && items.length > 0 && !refundTooHigh && !createReturnMutation.isPending;
 
   const submit = async () => {
     if (!sale) return toast.error("اختر الفاتورة الأصلية أولاً");
@@ -413,13 +413,9 @@ const ReturnsCreate: React.FC = () => {
                     )}
                   </div>
                   {blockedByShift ? (
-                    <p className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                    <p className="flex items-start gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-800">
                       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                      <span>
-                        لا توجد وردية مفتوحة لك. المبلغ النقدي يخرج من درج الوردية، فافتح وردية أولاً{" "}
-                        <Link to="/shifts" className="font-semibold underline">من صفحة الورديات</Link>
-                        ، أو اختر طريقة رد أخرى.
-                      </span>
+                      <span>مفيش وردية مفتوحة لك، فالمبلغ المسترد هيخرج من الخزنة الرئيسية مباشرة.</span>
                     </p>
                   ) : needsShift ? (
                     <p className="text-xs text-gray-500">يُخصم المبلغ من درج ورديتك الحالية.</p>

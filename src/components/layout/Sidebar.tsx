@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { APP_VERSION } from '../../utils/appVersion';
+import BrandMark from '../ui/BrandMark';
 import React, { useRef, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { NAV_GROUPS, NAV_TOP, PAGES, type Perm } from '../../config/pages';
@@ -134,19 +135,12 @@ const Sidebar: React.FC = () => {
                     </div>
                 ) : hasChildren && level === 0 ? (
                     <div className="relative group">
-                        <div className={`flex items-center px-3 py-2.5 text-sm font-semibold text-gray-300 bg-secondary-800/50 rounded-xl mb-2 transition-all duration-200 ${sidebarCollapsed ? 'justify-center' : ''}`}>
+                        <div title={sidebarCollapsed ? item.name : undefined} className={`flex items-center py-2.5 text-sm font-semibold text-gray-300 bg-secondary-800/50 rounded-xl mb-2 transition-all duration-200 ${sidebarCollapsed ? 'justify-center px-0' : 'px-3'}`}>
                             <Icon className={`w-5 h-5 ${sidebarCollapsed ? 'mx-auto' : 'ml-2'}`} />
                             {!sidebarCollapsed && (
                                 <span className="truncate">{item.name}</span>
                             )}
                         </div>
-
-                        {/* Tooltip for collapsed state */}
-                        {sidebarCollapsed && (
-                            <div className="absolute right-full top-1/2 transform -translate-y-1/2 mr-2 px-3 py-2 bg-gray-900 text-white text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap z-50 shadow-xl">
-                                {item.name}
-                            </div>
-                        )}
 
                         {!sidebarCollapsed && (
                             <div className="mt-1 space-y-1 mr-4">
@@ -161,7 +155,7 @@ const Sidebar: React.FC = () => {
                             to={item.href}
                             aria-current={isActive ? 'page' : undefined}
                             className={
-                                `flex items-center px-3 py-2.5 text-sm font-medium rounded-xl transition-all duration-200 transform ${
+                                `flex items-center py-2.5 text-sm font-medium rounded-xl transition-all duration-200 transform ${sidebarCollapsed ? 'px-0' : 'px-3'} ${
                                     isActive
                                         ? 'bg-primary-600 text-white shadow-lg shadow-primary-500/30 border-r-4 border-primary-400'
                                         : 'text-gray-300 hover:bg-secondary-700/70 hover:text-white'
@@ -190,13 +184,6 @@ const Sidebar: React.FC = () => {
                                 </>
                             )}
                         </Link>
-
-                        {/* Tooltip for collapsed state */}
-                        {sidebarCollapsed && (
-                            <div className="absolute right-full top-1/2 transform -translate-y-1/2 mr-2 px-3 py-2 bg-gray-900 text-white text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap z-50 shadow-xl">
-                                {item.name}
-                            </div>
-                        )}
                     </div>
                 )}
             </PermissionGuard>
@@ -226,9 +213,7 @@ const Sidebar: React.FC = () => {
                     <div className={`flex items-center border-b border-secondary-700/50 flex-shrink-0 ${sidebarCollapsed ? 'justify-center px-2 py-4' : 'justify-between p-4'}`}>
                         {!sidebarCollapsed ? (
                             <div className="flex items-center space-x-3 space-x-reverse">
-                                <div className="w-10 h-10 bg-gradient-to-br from-primary-500 to-primary-600 rounded-xl flex items-center justify-center shadow-xl">
-                                    <span className="text-white font-bold text-lg">S</span>
-                                </div>
+                                <BrandMark size={40} className="shadow-xl rounded-[10px]" />
                                 <div>
                                     <h1 className="text-xl font-bold text-white">
                                         SellX
@@ -237,9 +222,7 @@ const Sidebar: React.FC = () => {
                                 </div>
                             </div>
                         ) : (
-                            <div className="w-10 h-10 bg-gradient-to-br from-primary-500 to-primary-600 rounded-xl flex items-center justify-center shadow-xl mx-auto">
-                                <span className="text-white font-bold text-lg">S</span>
-                            </div>
+                            <BrandMark size={40} className="mx-auto shadow-xl rounded-[10px]" />
                         )}
                         {!sidebarCollapsed && (
                         <button
@@ -255,7 +238,7 @@ const Sidebar: React.FC = () => {
                     {/* Fixed Navigation with Independent Scrolling */}
                     <nav
                         ref={navRef}
-                        className="flex-1 p-3 space-y-1 overflow-y-auto scrollbar-sidebar"
+                        className={`flex-1 space-y-1 overflow-y-auto overflow-x-hidden scrollbar-sidebar ${sidebarCollapsed ? 'p-2' : 'p-3'}`}
                     >
                         {navigationItems.filter((item) => item.href !== '/assistant' || hasAi).map((item) => renderNavigationItem(item))}
                     </nav>

@@ -107,6 +107,22 @@ const Treasury: React.FC = () => {
               </Link>
             </div>
 
+            {!!data?.drawers?.count && (
+              <Link
+                to="/shifts"
+                className={`block rounded-xl border px-4 py-3 text-sm ${data.drawers.expectedCash < 0 ? "border-red-200 bg-red-50 text-red-800" : "border-amber-200 bg-amber-50 text-amber-900"}`}
+              >
+                <p className="font-semibold">
+                  {data.drawers.count === 1 ? "وردية مفتوحة" : `${data.drawers.count} ورديات مفتوحة`}: النقد المتوقع في الدرج{" "}
+                  <bdi>{formatCurrency(data.drawers.expectedCash)}</bdi> ولم يدخل الخزنة بعد
+                </p>
+                <p className="mt-0.5 text-xs opacity-80">
+                  مبيعات الكاش ودفعات الموردين النقدية أثناء الوردية تتسجل في الدرج، وتدخل الخزنة عند إغلاق الوردية.
+                  {data.drawers.expectedCash < 0 ? " المتوقع بالسالب: خرج من الدرج أكثر مما دخل، اقفل الوردية وعدّ الدرج وسجّل الفرق." : " اقفل الوردية لترحيلها."}
+                </p>
+              </Link>
+            )}
+
             {active.length < 2 && (
               <p className="rounded-xl border border-primary-200 bg-primary-50 px-4 py-3 text-sm text-primary-800">
                 كل المدفوعات تذهب للحساب الافتراضي لنوعها: النقدي للخزنة، والفيزا والتحويل للبنك، والمحافظ للمحفظة.

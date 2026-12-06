@@ -168,11 +168,10 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
               disabled={isLoading}
             />
             {noShiftForCash && (
-              <p className="mt-2 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+              <p className="mt-2 flex items-start gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-800">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>
-                  لا توجد وردية مفتوحة لك، والدفع النقدي {purchaseId ? 'يخرج من' : 'يدخل'} درج الوردية.{' '}
-                  <Link to="/shifts" className="font-semibold underline">افتح وردية</Link> أو اختر طريقة أخرى.
+                  مفيش وردية مفتوحة لك، فالمبلغ {purchaseId ? 'هيخرج من' : 'هيدخل'} الخزنة الرئيسية مباشرة.
                 </span>
               </p>
             )}

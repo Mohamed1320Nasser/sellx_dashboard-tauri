@@ -154,16 +154,13 @@ const ReturnsDetails: React.FC = () => {
                 </div>
               )}
               {blockedByShift && (
-                <p className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                <p className="flex items-start gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-800">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                  <span>
-                    لا توجد وردية مفتوحة لك. المبلغ النقدي يخرج من درج الوردية، فافتح وردية أولاً{" "}
-                    <Link to="/shifts" className="font-semibold underline">من صفحة الورديات</Link>، أو اختر طريقة رد أخرى.
-                  </span>
+                  <span>مفيش وردية مفتوحة لك، فالمبلغ المسترد هيخرج من الخزنة الرئيسية مباشرة.</span>
                 </p>
               )}
               <div className="flex flex-wrap gap-2">
-                <Button onClick={() => decide(ReturnStatus.COMPLETED)} disabled={updateStatus.isPending || blockedByShift}>
+                <Button onClick={() => decide(ReturnStatus.COMPLETED)} disabled={updateStatus.isPending}>
                   {updateStatus.isPending ? <Loader2 className="ml-1 h-4 w-4 animate-spin" /> : <Check className="ml-1 h-4 w-4" />}
                   اعتماد المرتجع
                 </Button>

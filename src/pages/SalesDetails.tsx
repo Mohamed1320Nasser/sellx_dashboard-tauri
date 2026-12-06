@@ -217,7 +217,7 @@ const SalesDetails: React.FC = () => {
                 فاتورة{" "}
                 <span className="whitespace-nowrap font-mono" dir="ltr">{sale.receiptNumber}</span>
               </h1>
-              <p className="text-gray-500 text-sm">تفاصيل عملية البيع</p>
+              <p className="text-gray-500 text-sm">تفاصيل عملية البيع · الفاتورة مبتتحذفش، ولإلغائها اعمل «إرجاع» لكل الأصناف عشان المخزون والفلوس يرجعوا والسجل يفضل</p>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
