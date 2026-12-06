@@ -9,6 +9,7 @@ import { UsbTab } from '../../components/printer/UsbTab';
 import { TestTab } from '../../components/printer/TestTab';
 import { Printer, Save, RotateCcw, AlertCircle, Receipt, TestTube, Settings2, Usb } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { isTauri } from '../../services/tauriBridge';
 
 /** The saved settings as text, to tell when the page has unsaved edits */
 const snapshot = (st: object) =>
@@ -99,6 +100,8 @@ export default function PrinterSettings() {
       icon: TestTube,
     },
   ];
+  // USB is desktop only: the browser prints through its own dialog
+  const shownTabs = isTauri ? tabs : tabs.filter(t => t.id !== 'usb');
 
   return (
     <>
@@ -168,7 +171,7 @@ export default function PrinterSettings() {
 
         {/* Tabs */}
         <TabPanel
-          tabs={tabs}
+          tabs={shownTabs}
           activeTab={activeTab}
           onTabChange={setActiveTab}
         >

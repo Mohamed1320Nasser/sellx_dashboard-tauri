@@ -95,7 +95,7 @@ const AdminCompanies: React.FC = () => {
                   <th className="px-4 py-2.5 text-start font-semibold">الحالة</th>
                   <th className="px-4 py-2.5 text-start font-semibold">المستخدمون</th>
                   <th className="px-4 py-2.5 text-start font-semibold">آخر بيع</th>
-                  <th className="px-4 py-2.5 text-start font-semibold">فواتير ٣٠ يوم</th>
+                  <th className="px-4 py-2.5 text-start font-semibold">فواتير 30 يوم</th>
                   <th className="px-4 py-2.5 text-start font-semibold">التسجيل</th>
                 </tr>
               </thead>

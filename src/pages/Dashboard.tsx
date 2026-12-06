@@ -88,7 +88,7 @@ const OwnDayView: React.FC<{ own?: OwnDay; isLoading: boolean; stockCard: React.
   const money = (v?: number | null) => (isLoading || !own ? '...' : formatCurrency(v || 0));
   const count = (v?: number | null) => (isLoading || !own ? '...' : formatNumber(v || 0));
   const shift = own?.shift;
-  const since = shift ? new Intl.DateTimeFormat('ar-EG', { hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' }).format(new Date(shift.startTime)) : '';
+  const since = shift ? new Intl.DateTimeFormat('ar-EG-u-nu-latn', { hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' }).format(new Date(shift.startTime)) : '';
   return (
     <>
       <section>
@@ -168,7 +168,7 @@ const Dashboard: React.FC = () => {
   const { data: smart } = useAlerts();
   const { data: aiStatus } = useAiStatus(companyId);
   const rec = smart?.receivables;
-  const smartTotal = smart ? smart.counts.lowStock + smart.counts.overdueSales + smart.counts.duplicateProducts + smart.counts.duplicatePhones : 0;
+  const smartTotal = smart ? (smart.counts.shifts ?? 0) + smart.counts.lowStock + smart.counts.overdueSales + smart.counts.duplicateProducts + smart.counts.duplicatePhones : 0;
   // low stock and overdue invoices have their own cards further down; the strip names only the rest
   const duplicates = smart ? smart.counts.duplicateProducts + smart.counts.duplicatePhones : 0;
   const overdueInStrip = smart && !(smart.receivables && smart.receivables.total > 0) ? smart.counts.overdueSales : 0;
@@ -239,7 +239,7 @@ const Dashboard: React.FC = () => {
           <div>
             <h1 className="text-2xl font-bold text-gray-900">لوحة التحكم</h1>
             <p className="mt-1 text-sm text-gray-600">
-              {new Intl.DateTimeFormat('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Cairo' }).format(new Date())}
+              {new Intl.DateTimeFormat('ar-EG-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Cairo' }).format(new Date())}
             </p>
           </div>
           {error && (

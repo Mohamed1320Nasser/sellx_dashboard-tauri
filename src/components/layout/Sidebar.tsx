@@ -50,7 +50,7 @@ const Sidebar: React.FC = () => {
     const { sidebarCollapsed, toggleSidebar } = useUIStore();
     const navRef = useRef<HTMLElement>(null);
     const { data: alerts } = useAlerts();
-    const alertCount = alerts ? alerts.counts.lowStock + alerts.counts.overdueSales + alerts.counts.duplicateProducts + alerts.counts.duplicatePhones : 0;
+    const alertCount = alerts ? (alerts.counts.shifts ?? 0) + alerts.counts.lowStock + alerts.counts.overdueSales + alerts.counts.duplicateProducts + alerts.counts.duplicatePhones : 0;
     // the AI assistant: only in shops with the add-on; a dot for a summary not opened yet
     const { isSuccess: hasDigest, companyId } = useDailyDigest();
     const canAsk = usePermissionStore((s) => s.hasPermission('canViewAnalytics'));
@@ -221,9 +221,9 @@ const Sidebar: React.FC = () => {
                         : 'w-64 max-md:w-[80vw] max-md:max-w-xs'
                 } fixed inset-y-0 right-0 z-50 lg:z-auto flex-shrink-0`}
             >
-                <div className="h-full flex flex-col">
+                <div className="h-full flex flex-col overflow-x-hidden">
                     {/* Modern Header - Dark Theme */}
-                    <div className="flex items-center justify-between p-4 border-b border-secondary-700/50 flex-shrink-0">
+                    <div className={`flex items-center border-b border-secondary-700/50 flex-shrink-0 ${sidebarCollapsed ? 'justify-center px-2 py-4' : 'justify-between p-4'}`}>
                         {!sidebarCollapsed ? (
                             <div className="flex items-center space-x-3 space-x-reverse">
                                 <div className="w-10 h-10 bg-gradient-to-br from-primary-500 to-primary-600 rounded-xl flex items-center justify-center shadow-xl">

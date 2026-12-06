@@ -91,7 +91,7 @@ const AdminCompany: React.FC = () => {
       </section>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Tile index={0} icon={Receipt} label="فواتير آخر ٣٠ يوم" value={formatNumber(c.stats.sales30.count)} sub={formatCurrency(c.stats.sales30.total)} />
+        <Tile index={0} icon={Receipt} label="فواتير آخر 30 يوم" value={formatNumber(c.stats.sales30.count)} sub={formatCurrency(c.stats.sales30.total)} />
         <Tile index={1} icon={Package} label="الأصناف" value={formatNumber(c.stats.products)} sub={`${formatNumber(c.stats.clients)} عميل`} />
         <Tile index={2} icon={Users} label="المستخدمون" value={formatNumber(c.users.length)} sub={`${formatNumber(c.stats.devices)} جهاز بدون إنترنت`} />
         <Tile index={3} icon={Building2} label="آخر بيع" value={c.stats.lastSaleAt ? ago(c.stats.lastSaleAt) : "—"} sub={`${formatNumber(c.stats.warehouses)} مخزن`} />

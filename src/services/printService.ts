@@ -21,6 +21,7 @@ import { BarcodeLabel as BarcodeLabelComponent } from '../components/receipts/Ba
 import { getPrinterForType, getMissingPrinterError, type PrinterType } from './printerAssignmentService';
 import JsBarcode from 'jsbarcode';
 import { ensurePrinterMode } from './printerModeService';
+import { isTauri } from './tauriBridge';
 
 // ═══════════════════════════════════════════════════════════════════════
 // TYPES
@@ -306,7 +307,35 @@ function generateReceiptHtml(data: SellxReceiptData): string {
 
 const printerLocks = new Map<string, Promise<void>>();
 
+/** The web version: print a page with the browser's print dialog, through a hidden frame (any printer, thermal included) */
+async function printHtmlInBrowser(html: string): Promise<void> {
+  const frame = document.createElement('iframe');
+  frame.style.position = 'fixed';
+  frame.style.right = '0';
+  frame.style.bottom = '0';
+  frame.style.width = '0';
+  frame.style.height = '0';
+  frame.style.border = '0';
+  document.body.appendChild(frame);
+  const doc = frame.contentWindow!.document;
+  doc.open();
+  doc.write(html);
+  doc.close();
+  // wait for fonts and the logo before printing
+  try {
+    await (doc as any).fonts?.ready;
+  } catch {
+    /* older engines: fall through */
+  }
+  await new Promise(resolve => setTimeout(resolve, 400));
+  frame.contentWindow!.focus();
+  frame.contentWindow!.print();
+  setTimeout(() => frame.remove(), 2000);
+}
+
 async function sendToPrinter(printerName: string, html: string): Promise<void> {
+  if (!isTauri) return printHtmlInBrowser(html);
+
   if (!printerName) {
     throw new Error('لم يتم تحديد طابعة. الرجاء تكوين الطابعة في الإعدادات');
   }
@@ -391,7 +420,14 @@ export async function printReceipt(data: SellxReceiptData): Promise<void> {
   // else if (data.isQuote) printerType = 'quote';
   // else if (data.isPayment) printerType = 'payment';
 
-  // ── GET ASSIGNED PRINTER FOR THIS TYPE (like Sultana's getPrinterAssignment) ──
+  // Generate HTML
+  const body = generateReceiptHtml(data);
+  const html = await wrapHtml(body, config.paperWidth || '80mm');
+
+  // the web version has no printer list: the browser's print dialog picks the printer, once
+  if (!isTauri) return printHtmlInBrowser(html);
+
+  // ── GET ASSIGNED PRINTER FOR THIS TYPE ──
   const printer = getPrinterForType(printerType);
 
   if (!printer) {
@@ -400,10 +436,6 @@ export async function printReceipt(data: SellxReceiptData): Promise<void> {
 
   // A printer shared with barcode labels may need switching back to receipt mode
   await ensurePrinterMode('receipt', printer);
-
-  // Generate HTML
-  const body = generateReceiptHtml(data);
-  const html = await wrapHtml(body, config.paperWidth || '80mm');
 
   // Print copies (SELLX-SPECIFIC FEATURE)
   const copies = config.printCopies || 1;
@@ -432,9 +464,7 @@ export async function printBarcode(label: BarcodeLabel, quantity: number = 1): P
   const config = usePrinterConfigStore.getState();
 
   // ── GET BARCODE PRINTER (dedicated barcode printer) ──
-  const printer = getPrinterForType('barcode');
-
-
+  const printer = isTauri ? getPrinterForType('barcode') : 'browser';
   if (!printer) {
     throw new Error(getMissingPrinterError('barcode'));
   }
@@ -497,7 +527,7 @@ export async function printBarcode(label: BarcodeLabel, quantity: number = 1): P
     svgPreview: barcodeSvg.substring(0, 150) + '...',
   });
 
-  await ensurePrinterMode('label');
+  if (isTauri) await ensurePrinterMode('label');
 
   // Print quantity copies (using barcode printer)
   for (let i = 0; i < quantity; i++) {
@@ -514,6 +544,8 @@ export async function printBarcode(label: BarcodeLabel, quantity: number = 1): P
  * @returns Array of printer names
  */
 export async function listSystemPrinters(): Promise<string[]> {
+  // the browser cannot see the PC's printers: it prints through its own dialog
+  if (!isTauri) return [];
   try {
     return await invoke<string[]>('list_printers');
   } catch (error) {
@@ -583,11 +615,11 @@ function paperWidthTestBody(width: string): string {
  */
 export async function testPrint(): Promise<void> {
   const config = usePrinterConfigStore.getState();
-  const printer = getPrinterForType('receipt');
+  const printer = isTauri ? getPrinterForType('receipt') : 'browser';
   if (!printer) {
     throw new Error(getMissingPrinterError('receipt'));
   }
-  await ensurePrinterMode('receipt', printer);
+  if (isTauri) await ensurePrinterMode('receipt', printer);
 
   const now = new Date();
   const sample = generateReceiptHtml({
@@ -708,27 +740,5 @@ export async function printShiftReport(data: ShiftReportData): Promise<void> {
  */
 export async function printA4Document(buildHtml: (fontCss: string) => string): Promise<void> {
   const fontCss = await getPageCssWithFonts();
-  const html = buildHtml(fontCss);
-  const frame = document.createElement('iframe');
-  frame.style.position = 'fixed';
-  frame.style.right = '0';
-  frame.style.bottom = '0';
-  frame.style.width = '0';
-  frame.style.height = '0';
-  frame.style.border = '0';
-  document.body.appendChild(frame);
-  const doc = frame.contentWindow!.document;
-  doc.open();
-  doc.write(html);
-  doc.close();
-  // wait for fonts and the logo before printing
-  try {
-    await (doc as any).fonts?.ready;
-  } catch {
-    /* older engines: fall through */
-  }
-  await new Promise(resolve => setTimeout(resolve, 400));
-  frame.contentWindow!.focus();
-  frame.contentWindow!.print();
-  setTimeout(() => frame.remove(), 2000);
+  await printHtmlInBrowser(buildHtml(fontCss));
 }

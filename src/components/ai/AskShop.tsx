@@ -31,19 +31,19 @@ const isArabic = (t: string) => /[؀-ۿ]/.test(t);
 const cell = (v: string | number | null | undefined, kind: string, key: string, groupBy?: string) => {
   if (v == null || v === "") return "—";
   if (key === "group" && groupBy === "day" && /^\d{4}-\d{2}-\d{2}$/.test(String(v)))
-    return new Intl.DateTimeFormat("ar-EG", { weekday: "short", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${v}T00:00:00Z`));
+    return new Intl.DateTimeFormat("ar-EG-u-nu-latn", { weekday: "short", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${v}T00:00:00Z`));
   if (key === "group" && groupBy === "month" && /^\d{4}-\d{2}$/.test(String(v)))
-    return new Intl.DateTimeFormat("ar-EG", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${v}-01T00:00:00Z`));
+    return new Intl.DateTimeFormat("ar-EG-u-nu-latn", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${v}-01T00:00:00Z`));
   if (kind === "money") return formatCurrency(Number(v));
   if (kind === "number") return formatNumber(Number(v));
   if (kind === "date" && /^\d{4}-\d{2}-\d{2}$/.test(String(v)))
-    return new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${v}T00:00:00Z`));
+    return new Intl.DateTimeFormat("ar-EG-u-nu-latn", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${v}T00:00:00Z`));
   return String(v);
 };
 
 const period = (from: string | null, to: string | null) => {
   if (!from || !to) return "الرصيد الحالي";
-  const d = (x: string) => new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${x}T00:00:00Z`));
+  const d = (x: string) => new Intl.DateTimeFormat("ar-EG-u-nu-latn", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${x}T00:00:00Z`));
   return from === to ? d(to) : `${d(from)} – ${d(to)}`;
 };
 

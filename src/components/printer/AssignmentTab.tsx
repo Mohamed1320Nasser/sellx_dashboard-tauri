@@ -5,6 +5,7 @@ import { RefreshCw, Printer, Info, Receipt, ShoppingCart, Tag, FileText, CreditC
 import { Card, Select } from '../ui';
 import { usePrinterConfigStore, type PrinterType } from '../../stores/printerConfigStore';
 import { listSystemPrinters } from '../../services/printService';
+import { isTauri } from '../../services/tauriBridge';
 import toast from 'react-hot-toast';
 import { PrinterModeCard } from './PrinterModeCard';
 
@@ -89,6 +90,23 @@ export const AssignmentTab: React.FC = () => {
   };
 
   const printerOptions = [{ value: '', label: '— لم يتم التحديد —' }, ...printers.map((p) => ({ value: p, label: p }))];
+
+  if (!isTauri) {
+    return (
+      <Card className="p-6">
+        <div className="flex items-start gap-3">
+          <div className="w-10 h-10 flex-shrink-0 bg-gradient-to-br from-primary-500 to-primary-700 rounded-lg flex items-center justify-center">
+            <Printer className="w-5 h-5 text-white" />
+          </div>
+          <div className="space-y-1 text-sm text-gray-600">
+            <h3 className="text-lg font-semibold text-gray-900">الطباعة من المتصفح</h3>
+            <p>في نسخة المتصفح، زر «طباعة» يفتح نافذة الطباعة العادية، واختار منها الطابعة (الحرارية أو العادية) مرة واحدة والمتصفح يفتكرها.</p>
+            <p>تعيين طابعة لكل نوع، والطباعة المباشرة من غير نافذة، وطباعة الباركود متاحة في تطبيق الكمبيوتر.</p>
+          </div>
+        </div>
+      </Card>
+    );
+  }
 
   return (
     <div className="space-y-6">

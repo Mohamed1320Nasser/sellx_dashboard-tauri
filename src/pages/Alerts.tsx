@@ -1,7 +1,7 @@
 import React from 'react';
 import { useWarehouses } from '../hooks/api/useWarehouses';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, CalendarClock, CheckCircle2, FileCheck, ChevronLeft, Clock, Copy, PackageX, RefreshCw, BellRing, Users, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, CalendarClock, CheckCircle2, FileCheck, ChevronLeft, Clock, Copy, Wallet, PackageX, RefreshCw, BellRing, Users, type LucideIcon } from 'lucide-react';
 import { useAlerts } from '../hooks/api/useAlerts';
 import { formatCurrency, formatNumber } from '../utils/currencyUtils';
 import { formatTableDate } from '../utils/dateUtils';
@@ -111,6 +111,39 @@ const Alerts: React.FC = () => {
               <Count icon={Copy} label="أصناف مكررة" value={c!.duplicateProducts} sub="نفس الاسم بكتابة مختلفة" tone="bg-violet-50 text-violet-600" to="#dup-products" />
               <Count icon={Users} label="عملاء بنفس الهاتف" value={c!.duplicatePhones} sub="غالباً عميل مسجل مرتين" tone="bg-sky-50 text-sky-600" to="#dup-phones" />
             </div>
+
+            {!!data.shifts?.length && (
+              <Section
+                id="shifts"
+                icon={Wallet}
+                title="ورديات تحتاج مراجعة"
+                hint={`مفتوحة أكثر من ${data.longShiftHours ?? 24} ساعة، أو النقد المتوقع في الدرج أقل من صفر: اقفلها وعدّ الدرج`}
+                count={data.shifts.length}
+                more={{ to: '/shifts', label: 'صفحة الورديات' }}
+              >
+                <ul className="divide-y divide-gray-100">
+                  {data.shifts.map(s => (
+                    <li key={s.id}>
+                      <Link to="/shifts" className="flex items-center justify-between gap-3 py-2 hover:bg-gray-50">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium text-gray-900">
+                            {s.register || 'صندوق'} · {s.user || '—'}
+                          </p>
+                          <p className={`text-xs ${s.tooLong ? 'font-semibold text-red-600' : 'text-gray-500'}`}>
+                            مفتوحة منذ{' '}
+                            {s.hoursOpen >= 48 ? `${formatNumber(Math.floor(s.hoursOpen / 24))} يوم` : `${formatNumber(s.hoursOpen)} ساعة`} · من <bdi>{formatTableDate(s.startTime)}</bdi>
+                          </p>
+                        </div>
+                        <div className="text-left">
+                          <p className={`whitespace-nowrap text-sm font-semibold ${s.negative ? 'text-red-700' : 'text-gray-900'}`}>{formatCurrency(s.expectedCash)}</p>
+                          <p className={`whitespace-nowrap text-xs ${s.negative ? 'font-semibold text-red-600' : 'text-gray-500'}`}>{s.negative ? 'النقد المتوقع بالسالب' : 'النقد المتوقع'}</p>
+                        </div>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </Section>
+            )}
 
             {!!data.chequesDue?.length && (
               <Section

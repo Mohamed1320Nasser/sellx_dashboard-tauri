@@ -9,15 +9,15 @@ export const input =
   "w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-100";
 
 export const fmtDate = (d?: string | Date | null) =>
-  d ? new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Cairo" }).format(new Date(d)) : "—";
+  d ? new Intl.DateTimeFormat("ar-EG-u-nu-latn", { day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Cairo" }).format(new Date(d)) : "—";
 export const fmtDateTime = (d?: string | Date | null) =>
-  d ? new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Africa/Cairo" }).format(new Date(d)) : "—";
+  d ? new Intl.DateTimeFormat("ar-EG-u-nu-latn", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Africa/Cairo" }).format(new Date(d)) : "—";
 
-/** "منذ ٣ أيام" */
+/** "منذ 3 أيام" */
 export const ago = (d?: string | Date | null) => {
   if (!d) return "لم يدخل";
   const mins = Math.round((Date.now() - new Date(d).getTime()) / 60000);
-  const n = (x: number) => new Intl.NumberFormat("ar-EG").format(x);
+  const n = (x: number) => new Intl.NumberFormat("ar-EG-u-nu-latn").format(x);
   if (mins < 2) return "الآن";
   if (mins < 60) return `منذ ${n(mins)} دقيقة`;
   const h = Math.round(mins / 60);

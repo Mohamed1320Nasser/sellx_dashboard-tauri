@@ -26,6 +26,7 @@ import { useAiStatus } from "../hooks/api/useAiStatus";
 import { aiOn } from "../services/invoiceAiService";
 import AiButton from "../components/ai/AiButton";
 import ProductImportModal from "../components/products/ProductImportModal";
+import { formatCurrency } from "../utils/currencyUtils";
 
 const Products: React.FC = () => {
   const navigate = useNavigate();
@@ -156,7 +157,7 @@ const Products: React.FC = () => {
       label: "سعر البيع",
       render: (product: Product) => (
         Number(product.sellingPrice) > 0 ? (
-          <span className="text-gray-900 text-lg">{product.sellingPrice} ج.م</span>
+          <span className="text-gray-900 text-lg">{formatCurrency(product.sellingPrice)}</span>
         ) : (
           <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-800">بدون سعر</span>
         )

@@ -8,8 +8,8 @@ import { useSessionAuthStore } from "../../stores/sessionAuthStore";
 import { handleApiError } from "../../utils/errorHandler";
 import { formatCurrency, formatNumber } from "../../utils/currencyUtils";
 
-const dayName = (day: string) => new Intl.DateTimeFormat("ar-EG", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`));
-const hourName = (h: number) => new Intl.DateTimeFormat("ar-EG", { hour: "numeric", hour12: true, timeZone: "UTC" }).format(new Date(Date.UTC(2000, 0, 1, h)));
+const dayName = (day: string) => new Intl.DateTimeFormat("ar-EG-u-nu-latn", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`));
+const hourName = (h: number) => new Intl.DateTimeFormat("ar-EG-u-nu-latn", { hour: "numeric", hour12: true, timeZone: "UTC" }).format(new Date(Date.UTC(2000, 0, 1, h)));
 
 /** % against the same weekday last week; only when both days had a few invoices */
 const Change: React.FC<{ now: number; before: number; ok: boolean }> = ({ now, before, ok }) => {

@@ -132,7 +132,7 @@ const ExpenseDetails: React.FC = () => {
                 </span>
               </div>
               <div className="text-3xl font-bold text-red-600">
-                {formatCurrency(expense.amount)} ج.م
+                {formatCurrency(expense.amount)}
               </div>
             </div>
           </div>
@@ -159,7 +159,7 @@ const ExpenseDetails: React.FC = () => {
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-600">المبلغ المدفوع:</span>
-                <span className="font-semibold text-green-600">{formatCurrency(expense.amount)} ج.م</span>
+                <span className="font-semibold text-green-600">{formatCurrency(expense.amount)}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-600">الحالة:</span>

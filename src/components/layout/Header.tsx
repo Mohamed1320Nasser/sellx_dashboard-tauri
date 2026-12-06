@@ -26,7 +26,7 @@ const Header: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
     const { data: alerts } = useAlerts();
     // + 1 for a new nightly summary (AI add-on), shown at the top of the alerts page
     const unseenDigest = useUnseenDigest();
-    const alertCount = (alerts ? alerts.counts.lowStock + alerts.counts.overdueSales + alerts.counts.duplicateProducts + alerts.counts.duplicatePhones : 0) + unseenDigest;
+    const alertCount = (alerts ? (alerts.counts.shifts ?? 0) + alerts.counts.lowStock + alerts.counts.overdueSales + alerts.counts.duplicateProducts + alerts.counts.duplicatePhones : 0) + unseenDigest;
 
     // Close user menu when clicking outside
     useEffect(() => {

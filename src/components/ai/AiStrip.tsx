@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { ArrowUpLeft, Moon, Sparkles } from "lucide-react";
 import { useDailyDigest } from "../../hooks/api/useDailyDigest";
 
-const dayName = (day: string) => new Intl.DateTimeFormat("ar-EG", { weekday: "long", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`));
+const dayName = (day: string) => new Intl.DateTimeFormat("ar-EG-u-nu-latn", { weekday: "long", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`));
 
 /** The dashboard's one line for the AI add-on: last night's note and a question box that opens the assistant */
 const AiStrip: React.FC<{ ask?: boolean }> = ({ ask = true }) => {

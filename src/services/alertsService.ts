@@ -24,7 +24,10 @@ export interface Band {
 export interface AlertsSummary {
   asOf: string;
   overdueDays: number;
-  counts: { lowStock: number; outOfStock: number; overdueSales: number; duplicateProducts: number; duplicatePhones: number; chequesDue?: number; expiring?: number; expired?: number };
+  counts: { shifts?: number; lowStock: number; outOfStock: number; overdueSales: number; duplicateProducts: number; duplicatePhones: number; chequesDue?: number; expiring?: number; expired?: number };
+  /** open shifts left open too long (`longShiftHours`) or whose drawer should hold less than nothing */
+  longShiftHours?: number;
+  shifts?: { id: string; register: string | null; user: string | null; startTime: string; hoursOpen: number; expectedCash: number; tooLong: boolean; negative: boolean }[];
   /** cheques waiting: overdue or due within `chequeDays` */
   chequeDays?: number;
   chequesDue?: { id: string; direction: "IN" | "OUT"; number: string; bankName: string; amount: number; dueDay: string; overdue: boolean; party: string | null }[];
