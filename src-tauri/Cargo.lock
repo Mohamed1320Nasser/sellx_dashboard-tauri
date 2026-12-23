@@ -4400,7 +4400,7 @@ dependencies = [
 
 [[package]]
 name = "sellx-pos"
-version = "2.0.1"
+version = "2.0.2"
 dependencies = [
  "aes-gcm",
  "chrono",
